@@ -15,6 +15,7 @@ import { Fireflies } from "../world/particles";
 import { FxLayer } from "../fx";
 import { PerfProbe } from "../world/perfProbe";
 import { QualityGovernor, useQuality } from "../world/quality";
+import { ShadowCadence } from "../world/shadowCadence";
 
 export function Scene({ game, pieces }: { game: GameState; pieces: number[] }) {
   // quality presets (see src/world/quality.tsx): pixel ratio, shadows, bloom and MSAA follow the level
@@ -24,7 +25,7 @@ export function Scene({ game, pieces }: { game: GameState; pieces: number[] }) {
       shadows={q.shadows ? "soft" : false}
       dpr={q.dpr}
       camera={{ position: [0, 40, 50], fov: 28, near: 0.5, far: 400 }}
-      gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.12 }}
+      gl={{ antialias: false, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.12 }}
       style={{ position: "absolute", inset: 0 }}
     >
       <color attach="background" args={[FOG_COLOR]} />
@@ -70,6 +71,7 @@ export function Scene({ game, pieces }: { game: GameState; pieces: number[] }) {
       <CameraRig />
       <FxLayer />
       <QualityGovernor />
+      <ShadowCadence />
       <PerfProbe />
 
       <EffectComposer multisampling={q.msaa}>

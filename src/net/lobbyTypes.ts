@@ -7,6 +7,25 @@ export type { SeatKind };
 export type LobbyStatus = "idle" | "creating" | "joining" | "lobby" | "playing" | "closed" | "error";
 export type LobbyRole = "host" | "client" | null;
 
+/**
+ * This tab's link state, for the status chip (ui/NetStatus.tsx). Guest: "away" = the host is away (calm notice, the
+ * countdown ends at `until`), "lost" = the notice is over and the room is still kept (retrying), "back" = it came back.
+ * Host: "reconnecting" = the signalling link is down, "back" = it came back. "ok" shows nothing.
+ */
+export type LinkPhase = "ok" | "away" | "lost" | "reconnecting" | "back";
+export interface LinkInfo {
+  phase: LinkPhase;
+  /** epoch ms when the phase ends (countdown), or null */
+  until: number | null;
+}
+export const LINK_OK: LinkInfo = { phase: "ok", until: null };
+
+/** A guest seat whose tab is hidden or unreachable: "away" for the first minute, then "lost" (seat still kept). */
+export interface AwaySeat {
+  seat: number;
+  phase: "away" | "lost";
+}
+
 /** One seat as the UI sees it. `peerId` is only filled on the host. */
 export interface LobbySeat {
   kind: SeatKind;
@@ -42,6 +61,11 @@ export interface LobbyView {
   gameSeats: number[];
   /** Round-trip ms to the host (client only, from ping/pong) */
   ping?: number;
+  // --- app switching ---
+  /** My link to the host (guest) or my signalling link (host). See LinkPhase. */
+  link: LinkInfo;
+  /** Host only: guest seats that said they are away, or lost (seat kept) */
+  awaySeats: AwaySeat[];
 }
 
 // --- chat ---

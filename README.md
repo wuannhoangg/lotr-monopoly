@@ -84,6 +84,7 @@ Chế độ nhiều người chạy trực tiếp giữa các trình duyệt, kh
 - Tải lại trang: chủ phòng tải lại sẽ khôi phục đúng phòng và ván; khách tải lại sẽ vào lại đúng ghế. Khách mất kết nối quá khoảng 40 giây thì ghế chuyển cho AI. Chủ phòng đóng tab thì phòng đóng.
 - Không có máy chủ TURN mặc định, nên mạng có NAT chặt hoặc tường lửa nghiêm ngặt có thể không kết nối được (cả game lẫn voice). Có tùy chọn TURN qua biến môi trường lúc build (xem `.github/workflows/deploy.yml`), nhưng các biến này được đưa vào mã JavaScript công khai.
 - Trạng thái: đã kiểm thử bằng 3 trình duyệt Chrome trên cùng một máy (tạo phòng, nhập mã, liên kết mời, chơi nhiều lượt, tải lại, rớt mạng, chat, voice). Chưa kiểm thử qua hai mạng khác nhau thật. Xem [DESIGN-MULTIPLAYER.md](DESIGN-MULTIPLAYER.md) và [src/net/API.md](src/net/API.md).
+- Chuyển ứng dụng trên điện thoại: khi chủ phòng hoặc khách sang app khác rồi quay lại, phòng và ghế vẫn được giữ. Khách thấy "chủ phòng tạm rời đi" có đếm ngược trong 60 giây (ván chờ, không ai thay), sau đó "mất kết nối, đang nối lại…" và phòng được giữ tới 3 phút. iOS Safari đóng băng tab nền sau vài giây, nên chỉ các lần chuyển app ngắn mới phục hồi trọn vẹn. Không dùng âm thanh im lặng hay service worker để giữ tab sống. Xem DESIGN-MULTIPLAYER.md mục 10e.
 - Ván nhiều người không được lưu tự động qua các lần mở trình duyệt mới.
 
 ## Lưu và tiếp tục

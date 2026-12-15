@@ -34,6 +34,22 @@ export const NET_TEXT = {
   chatTooLong: "Tin nhắn quá dài (tối đa 300 ký tự).",
   chatRateLimited: "Bạn nhắn quá nhanh",
   hostBack: "Chủ phòng đã quay lại.",
+  // --- app switching (DESIGN-MULTIPLAYER.md 10e) ---
+  /** Guest: the host is away; the countdown is the time left of the calm notice */
+  hostAwayChip: (sec: number) => `Chủ phòng tạm rời đi, đang chờ… (còn ${sec}s)`,
+  /** Guest: the calm notice is over, the room is still kept and retried */
+  linkLost: "Mất kết nối, đang nối lại…",
+  linkRetry: "Thử lại",
+  linkLeave: "Rời phòng",
+  linkBack: "Đã kết nối lại.",
+  hostBackChip: "Chủ phòng đã quay lại.",
+  /** Host: its own signalling link (broker) is down */
+  brokerDown: "Đang nối lại với máy chủ tín hiệu…",
+  brokerBack: "Đã nối lại với máy chủ tín hiệu.",
+  /** Host: a guest said its tab is away (seat kept) */
+  guestAway: (name: string) => `${name} đang rời đi, giữ ghế cho bạn ấy.`,
+  /** Host: a guest's away notice is over, the seat is still kept */
+  guestLost: (name: string) => `${name} mất kết nối, vẫn giữ ghế.`,
 } as const;
 
 /** Maps a host reject reason (protocol.ts RejectReason) to a Vietnamese message. */

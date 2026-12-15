@@ -20,10 +20,10 @@ function write(key: string, value: string): void {
   }
 }
 
-/** Phone-sized screens start with the side panels folded away. */
+/** Phone-sized screens start with the side panels folded away (also a phone in landscape: a short, wide screen). */
 export function isSmallScreen(): boolean {
   try {
-    return globalThis.matchMedia?.("(max-width: 680px)").matches ?? false;
+    return globalThis.matchMedia?.("(max-width: 680px), (max-height: 500px) and (orientation: landscape)").matches ?? false;
   } catch {
     return false;
   }

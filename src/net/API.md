@@ -135,3 +135,15 @@ Actions (`src/net/voice.ts`; the UI calls these, nothing else):
 | `dismissVoiceNote()`, `clearVoiceNotice()` | UI housekeeping |
 
 The engine starts when `voice.ts` is first imported (intervals, lobby subscription, key handlers). Wire messages (`VoiceWire` in `voiceRoster.ts`, not in `protocol.ts`; `host.ts` and `client.ts` ignore them): `voiceRoster {seats: [{seat, peerId, voice}]}` (host to guests) and `voice {on}` (guest to host). DEV builds expose `window.__mmVoice` for the browser test.
+
+## App switching (`lifecycle.ts`, DESIGN-MULTIPLAYER.md 10e)
+
+- `startBrowserLifecycle({onHidden, onUnload, onResume, onOnline, onOffline})` (lifecycle.ts): one resume per return (events within 300 ms merged), one hidden per hide. Called once from `lobbyStore.ts`, which calls `host.onAway(closing?)`, `host.onResume()`, `client.onAway()`, `client.onResume()`, `client.retryNow()`.
+- `hostPhase(now, {lastHeardAt, awaySince}, limits)` (guest): `ok | away | lost | closed`. `away` is the calm notice with a countdown (`HOST_AWAY_NOTICE_MS`), `lost` the banner with Thử lại / Rời phòng, `closed` after `hostBackMs` (or `hostUnloadMaxMs` when the host said it is closing).
+- `seatHoldMs`, `peerLost`, `awayPhase` (host): a guest that said `guestAway` keeps its seat for `guestAwayMaxMs`.
+- `RetryClock` and `backoffMs`: retries are due on timestamps, so a throttled timer only runs late.
+- `setScreenWake(want)`: Screen Wake Lock on touch devices while a room is open; feature-detected.
+- Messages: host to guests `hostAway{closing}`, `hostBack`; guests to host `guestAway`, `guestBack`.
+- Store: `useLobby().link` = `{phase: "ok" | "away" | "lost" | "back" | "reconnecting", until}` (guest and host), `awaySeats` (host only: `{seat, phase: "away" | "lost"}`).
+- DEV only: `__mmNet.dev.mute(on)` (browser tests): no peer traffic in or out and no host pings while muted. `setDevMute` is a no-op outside DEV.
+- Limits and what is not covered: a frozen iOS tab cannot send anything, so only the silence rules and the return path help; no host migration.

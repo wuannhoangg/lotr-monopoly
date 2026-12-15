@@ -40,6 +40,16 @@ export interface TransportRoom {
   onError(handler: (message: string) => void): Unsub;
   /** Leaves the room and releases connections. Other peers receive onPeerLeave. */
   leave(): Promise<void>;
+  // --- app switching (optional: only the PeerJS transport has them; see DESIGN-MULTIPLAYER.md 10e) ---
+  /**
+   * Brings the link back after a freeze or a dropped signalling socket: reconnects to the broker with the same id,
+   * rebuilds the peer when that is impossible, and on a guest dials the host again. Idempotent; safe to call often.
+   */
+  recover?(): void;
+  /** Signalling (broker) link changes: true when connected again, false when lost. */
+  onBroker?(handler: (up: boolean) => void): Unsub;
+  /** The raw peer was replaced (host: same id; guest: new id). Voice calls must bind to the new peer. */
+  onRebuilt?(handler: () => void): Unsub;
 }
 
 export interface Transport {

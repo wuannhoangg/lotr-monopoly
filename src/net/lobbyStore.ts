@@ -21,8 +21,11 @@ import {
 } from "./session";
 import { NET_TEXT } from "./text";
 import type { ChatEvent, LobbyView } from "./lobbyTypes";
+import { LINK_OK } from "./lobbyTypes";
 // --- chat ---
 import { CHAT_HISTORY, type ChatMessage } from "./protocol";
+// --- app switching ---
+import { isTouchDevice, setDevMute, setScreenWake, startBrowserLifecycle } from "./lifecycle";
 
 export type { LobbySeat, LobbySettings, LobbyStatus, LobbyRole, LobbyView, SeatKind } from "./lobbyTypes";
 export type { ChatMessage };
@@ -66,6 +69,8 @@ export interface LobbyStore extends LobbyView {
   sendChat: (text: string) => boolean;
   /** The chat is on screen: the unread count goes to 0. */
   markChatRead: () => void;
+  /** Guest: "Thử lại" on the link banner. Repairs the link now and says hello again (reclaims the seat). */
+  retryLink: () => void;
 }
 
 const idleView: LobbyView = {
@@ -79,6 +84,8 @@ const idleView: LobbyView = {
   settings: { difficulty: 1 },
   hostName: "",
   gameSeats: [],
+  link: LINK_OK,
+  awaySeats: [],
 };
 
 // --- chat --- chat state of a room that is not open (what a left or closed room resets to)
@@ -178,8 +185,9 @@ async function openHostWithFreshCode(name: string): Promise<NetHost> {
   throw new Error(NET_TEXT.noTransport);
 }
 
-// --- chat --- a closed room forgets its chat
-const view = (patch: Partial<LobbyView>) => useLobby.setState(patch.status === "closed" ? { ...patch, ...CHAT_EMPTY } : patch);
+// --- chat --- a closed room forgets its chat; --- app switching --- and its link state
+const view = (patch: Partial<LobbyView>) =>
+  useLobby.setState(patch.status === "closed" ? { ...patch, ...CHAT_EMPTY, link: LINK_OK, awaySeats: [] } : patch);
 
 /** The game store as seen by the net sessions. */
 const sink: GameSink = {
@@ -325,7 +333,40 @@ export const useLobby = create<LobbyStore>((set, get) => ({
   },
 
   markChatRead: () => set({ chatUnread: 0 }),
+
+  retryLink: () => client?.retryNow(),
 }));
+
+// --- app switching (DESIGN-MULTIPLAYER.md 10e) ---
+// A hidden or frozen tab tells the peers (best effort) and, when it runs again, repairs its link. An online event
+// repairs the link too (the phone came back onto the network).
+startBrowserLifecycle({
+  onHidden: () => {
+    host?.onAway();
+    client?.onAway();
+  },
+  // a host that is closing its page says so: its guests keep the room only HOST_UNLOAD_MAX_MS (best effort, see session.ts)
+  onUnload: () => host?.onAway(true),
+  onResume: () => {
+    host?.onResume();
+    client?.onResume();
+  },
+  onOnline: () => {
+    host?.onResume();
+    client?.retryNow();
+  },
+});
+
+// The screen stays on while a room is open on a touch device (feature-detected; see lifecycle.ts)
+const TOUCH = isTouchDevice();
+let wakeOn = false;
+useLobby.subscribe((s) => {
+  const want = TOUCH && s.role !== null && (s.status === "lobby" || s.status === "playing");
+  if (want !== wakeOn) {
+    wakeOn = want;
+    setScreenWake(want);
+  }
+});
 
 // --- chat ---
 /**
@@ -382,6 +423,28 @@ export function useNetGame(): { mode: NetMode; myPlayerId: number | null; canAct
 }
 
 // DEV only: lets the browser test (_tools/net-e2e.mjs) read connection status next to window.__mm.
+// The app-switching hooks (dev only): break the signalling link or the data links of this tab, as a frozen tab would.
 if (import.meta.env.DEV) {
-  (globalThis as unknown as { __mmNet: unknown }).__mmNet = { lobby: useLobby };
+  const roomPeer = () => currentTransportRoom()?.peer;
+  (globalThis as unknown as { __mmNet: unknown }).__mmNet = {
+    lobby: useLobby,
+    dev: {
+      /** The broker socket closes (the peer stays alive and can reconnect with its id) */
+      dropBroker: () => roomPeer()?.disconnect(),
+      /** The peer is destroyed (the id is forfeited: the room must be rebuilt under the same id) */
+      destroyPeer: () => roomPeer()?.destroy(),
+      /** Every data connection of this tab is closed (the link is gone, the peer is not) */
+      dropLinks: () => {
+        const p = roomPeer() as unknown as { connections?: Record<string, { close(): void }[]> } | undefined;
+        for (const list of Object.values(p?.connections ?? {})) for (const c of list) c.close();
+      },
+      /** Muted: nothing in or out and no host pings, as a frozen page (the test sends the hint first, via hide or a visibility change) */
+      mute: (on: boolean) => setDevMute(on),
+      /** This tab is hidden, the lifecycle handlers run as in a real background switch */
+      hide: () => {
+        host?.onAway();
+        client?.onAway();
+      },
+    },
+  };
 }

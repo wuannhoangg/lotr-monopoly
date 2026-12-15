@@ -298,6 +298,55 @@ Các con số là một lần chạy đầy đủ cho e2e và 10 lần cho đo t
 - Host giữ 100 dòng gần nhất và lưu cùng ảnh chụp phòng (sessionStorage), nên tải lại trang chủ phòng vẫn còn lịch sử.
 - Giao diện: sảnh có khung chat nhúng; trong ván là nút tròn góc dưới trái có huy hiệu số tin chưa đọc, bảng 300x260 và bong bóng 4 giây. Trên điện thoại bảng chat là tấm kéo cao tối đa 45% màn hình. Phím gõ trong ô chat không tới các phím tắt của ván (F, H, M, C, Esc).
 
+## 10e. Đổi ứng dụng (app switching): `lifecycle.ts`, `session.ts`, `ui/NetStatus.tsx`
+
+Vấn đề: khi người chơi chuyển sang ứng dụng khác, trình duyệt trên điện thoại đóng băng hoặc giãn timer của tab. Kết nối WebRTC và socket môi giới có thể đứt. Trước đây khách thấy phòng đóng gần như ngay.
+
+Cơ chế (`src/net/lifecycle.ts`):
+- Sự kiện: `visibilitychange`, `freeze`/`resume`, `pagehide`/`pageshow`, `online`/`offline`. Một lần quay lại (nhiều sự kiện gộp trong 300 ms) chỉ chạy một lần. Mỗi lần ẩn chỉ báo một lần.
+- Khi ẩn: chủ phòng gửi `hostAway{closing:false}` tới khách; khách gửi `guestAway` tới chủ. Gửi là best effort: tab đóng băng có thể không gửi kịp.
+- Khi `pagehide` (đóng tab, tải lại): chủ gửi `hostAway{closing:true}`. Khách giữ phòng `HOST_UNLOAD_MAX_MS`. Khách không gửi `guestAway` và pagehide không tính là ẩn: tab khách đã đóng thì ghế không bị giữ 180 s, chỉ theo cửa sổ im lặng thường (grace 30 s rồi AI tiếp quản).
+- Khi quay lại: transport nối lại socket môi giới với cùng id, khách quay số lại chủ, rồi gửi `hostBack` (chủ) hoặc `guestBack` và `hello` (khách). `hello` mang token, nên khách lấy lại đúng ghế nếu chủ đã bỏ ghế.
+- Screen Wake Lock: chỉ khi có phòng trên thiết bị cảm ứng và trình duyệt hỗ trợ. Trình duyệt tự nhả khi ẩn, nên xin lại khi quay lại.
+- Không dùng audio im lặng, không service worker, không cố giữ tab sống. Mục tiêu là làm việc quay lại nhanh và việc chờ êm.
+
+Hằng số (`session.ts`):
+
+| Hằng số | Giá trị | Ý nghĩa |
+|---|---|---|
+| `HOST_AWAY_NOTICE_MS` | 60 s | Khách thấy chip "Chủ phòng tạm rời đi, đang chờ… (còn Ns)". Ván chờ, không AI nào thay chủ. |
+| `AWAY_MAX_MS` | 180 s | Phòng (phía khách) và ghế (phía chủ với khách đã báo `guestAway`) được giữ tối đa. Sau đó phòng đóng. |
+| `HOST_UNLOAD_MAX_MS` | 15 s | Chủ báo đang đóng trang: khách giữ phòng tối đa 15 s. |
+| `LINK_BACK_CHIP_MS` | 3 s | Chip "Đã kết nối lại." sau khi quay lại. |
+| `hostSilentMs` | 10 s | Khách im lặng quá 10 s từ chủ thì coi là chủ đi vắng. |
+| `livenessMs` | 12 s | Chủ coi khách im lặng là mất kết nối (trừ khi khách đã báo `guestAway`). |
+| `retryMs` / `retryMaxMs` | 1,5 s / 8 s | Thử nối lại có lùi dần (backoff) theo thời gian thực. |
+
+Trạng thái phía khách (`hostPhase` trong `lifecycle.ts`):
+- `ok`: nghe thấy chủ gần đây.
+- `away` (0 đến 60 s): chip có đếm ngược, ván chờ, không ai tiếp quản ghế.
+- `lost` (60 s đến 180 s): banner "Mất kết nối, đang nối lại…" với "Thử lại" và "Rời phòng". Ghế vẫn giữ, tự thử nối lại.
+- `closed` (sau 180 s, hoặc 15 s sau `hostAway{closing:true}`): phòng đóng.
+
+Thông điệp mới (`protocol.ts`):
+- chủ → khách: `hostAway{closing}`, `hostBack`.
+- khách → chủ: `guestAway`, `guestBack`.
+- Từ `hostAway` đến khi có `hostBack` hoặc `hello` mới, chỉ `hostBack` xóa trạng thái đi vắng. Ping không xóa, vì chủ đang rời đi vẫn có thể trả lời thêm một lúc.
+
+Phía chủ: một khách đã báo `guestAway` giữ ghế đến hết cửa sổ đi vắng (`guestAwayMaxMs`, 180 s), rồi mới áp dụng grace 30 s như bình thường. Khách chỉ bị coi là mất khi đã im lặng quá cửa sổ đó. Bảng sảnh chủ hiện chip "đang rời đi" (60 s đầu) rồi "mất kết nối, vẫn giữ ghế".
+
+Giới hạn đã biết:
+- iOS Safari đóng băng tab nền trong vài giây. Chỉ các lần chuyển app ngắn mới phục hồi trọn vẹn. Lâu hơn, phòng và ghế vẫn còn trong cửa sổ, nhưng kết nối WebRTC có thể phải dựng lại.
+- Chủ phòng không có người thay. Nếu tab chủ bị đóng thật, phòng đóng. Không có chuyển quyền chủ phòng (đã chấp nhận, như mục 10).
+- Gói `hostAway{closing:true}` gửi trong `pagehide` là best effort. Nếu trình duyệt huỷ trước khi gói ra khỏi máy, khách chỉ biết khi cửa sổ im lặng hết hạn (đo được: khách đóng trong khoảng 15,5 s).
+
+Kiểm thử:
+- `scripts/net-lifecycle-test.ts` (`npm test`): logic thuần (backoff, phase, giữ ghế, liveness), sự kiện trang giả, thông điệp, và luồng chủ/khách trên transport loopback. Không cần trình duyệt.
+- `_tools/net-lifecycle-e2e.mjs`: ba đến bốn tab Chrome thật trên DEV server. Mô phỏng đi nền: tab được báo ẩn (visibility + `visibilitychange`, đường đi thật của lifecycle), rồi bị tắt tiếng bằng DEV hook `__mmNet.dev.mute(true)` (không lưu lượng peer ra vào, không ping của chủ). Quay lại thì bỏ tắt tiếng và báo hiện lại. Đây là xấp xỉ, không phải đóng băng thật: đóng băng thật còn dừng timer và đóng socket.
+- Kết quả (Chrome headless, DEV server): `net-lifecycle-e2e` ONLY=a 9/9 (30 s đi vắng: không bao giờ `lost`, chip đếm ngược, cả hai khách quay lại trong 9 ms đến hết, cùng ghế, chat hai chiều); ONLY=b 7/7 (45 s giữa ván: không `lost`, không AI thay ghế, ván tiếp tục turn 1 -> 3); ONLY=c 9/9 (75 s, ba khách: `lost` sau 61 s, banner có nút bấm được ở 390x844, 844x390, 1440x810); ONLY=d/e 5/5 (30 s khách đi vắng giữ ghế; chủ rời: khách thấy phòng đóng sau 315 ms).
+- `net-e2e.mjs` TURNS=6: 24/24 (khách tab đóng: AI tiếp quản sau 42 s; chủ tab đóng: phòng đóng sau 15,5 s).
+- Chưa thử trên điện thoại thật, chưa thử iOS Safari. Đóng băng thật (dừng timer, đóng socket) chưa được tái hiện.
+
 ## 11. Độ trễ và chống gian lận
 
 - Nối trực tiếp thường dưới 100 ms; qua TURN cao hơn. Mục tiêu: xác nhận action trong 300 ms, quá thì hiện "đang chờ host".

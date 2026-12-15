@@ -45,6 +45,11 @@ export type ClientMsg =
   | { v: 1; t: "pong"; ts: number }
   /** The client leaves on purpose: the host hands the seat over at once (no grace period) */
   | { v: 1; t: "leave" }
+  // --- app switching (see DESIGN-MULTIPLAYER.md 10e): sent best effort when this tab goes to the background / returns
+  /** This tab is hidden: keep my seat (the host shows "đang rời đi" for HOST_AWAY_NOTICE_MS, then keeps the seat for longer) */
+  | { v: 1; t: "guestAway" }
+  /** This tab is visible again */
+  | { v: 1; t: "guestBack" }
   // --- chat ---
   | { v: 1; t: "chat"; text: string };
 
@@ -66,7 +71,15 @@ export type HostMsg =
   /** One chat line, or a system line (msg.kind "system", seat null). Private notices go to one peer only. */
   | { v: 1; t: "chatMsg"; msg: ChatMessage }
   /** The room's recent chat (at most CHAT_HISTORY lines). Replaces what the guest has. */
-  | { v: 1; t: "chatHistory"; msgs: ChatMessage[] };
+  | { v: 1; t: "chatHistory"; msgs: ChatMessage[] }
+  // --- app switching ---
+  /**
+   * The host's tab is hidden (or its link dropped): guests show "chủ phòng tạm rời đi" and wait, no AI takes over.
+   * closing: the page is going away (pagehide): the guests keep the room only HOST_UNLOAD_MAX_MS for a return.
+   */
+  | { v: 1; t: "hostAway"; closing: boolean }
+  /** The host's tab is visible again */
+  | { v: 1; t: "hostBack" };
 
 // ------------------------------------------------------------------ encoding
 
@@ -244,6 +257,10 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return isInt(d.ts, 0, Number.MAX_SAFE_INTEGER) ? { v: 1, t: "pong", ts: d.ts } : null;
     case "leave":
       return { v: 1, t: "leave" };
+    case "guestAway":
+      return { v: 1, t: "guestAway" };
+    case "guestBack":
+      return { v: 1, t: "guestBack" };
     // --- chat ---
     case "chat":
       return typeof d.text === "string" && d.text.length <= CHAT_RAW_MAX ? { v: 1, t: "chat", text: d.text } : null;
@@ -294,6 +311,10 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
       const msgs = d.msgs.map(parseChatMsg).filter((m): m is ChatMessage => m !== null);
       return { v: 1, t: "chatHistory", msgs };
     }
+    case "hostAway":
+      return { v: 1, t: "hostAway", closing: d.closing === true };
+    case "hostBack":
+      return { v: 1, t: "hostBack" };
     default:
       return null;
   }

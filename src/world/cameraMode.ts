@@ -71,6 +71,36 @@ const TARGET = new THREE.Vector3(0, 0.6, 0);
 /** Screen insets (px) kept clear of the HUD / action bar / player panel in landscape and portrait. */
 export const INSETS_LANDSCAPE = { left: 24, right: 24, top: 70, bottom: 92 };
 export const INSETS_PORTRAIT = { left: 8, right: 8, top: 290, bottom: 150 }; // top clears the HUD and the chronicle panel
+/**
+ * Phone in landscape (see ui/phone.css). Left: player strip 6 + 52 px. Right: action rail 6 + 66 px plus the chronicle
+ * tab 6 + 40 px. Top: the turn pill is a translucent line over the board's top margin (the board starts at 30 px). Bottom: the board may run to the screen edge (the rail and the icons keep the
+ * home-indicator inset). The notch-side safe area (--sal / --sar) is added at fit time.
+ */
+export const INSETS_PHONE_LANDSCAPE = { left: 64, right: 118, top: 30, bottom: 0 };
+
+/** True for a short landscape viewport, which is where a phone in landscape lands (also short desktop windows). */
+export function isPhoneLandscape(width: number, height: number): boolean {
+  if (height > width) return false;
+  try {
+    return globalThis.matchMedia?.("(max-height: 500px) and (orientation: landscape)").matches ?? height <= 500;
+  } catch {
+    return height <= 500;
+  }
+}
+
+/** A safe-area inset in px, read from the CSS variable --sal / --sar (env(safe-area-inset-*) in ui/phone.css). */
+function safePx(side: "left" | "right"): number {
+  try {
+    const el = document.createElement("div");
+    el.style.cssText = `position:fixed;top:0;${side}:0;height:0;width:var(--${side === "left" ? "sal" : "sar"},0px);visibility:hidden;pointer-events:none`;
+    document.body.appendChild(el);
+    const w = el.getBoundingClientRect().width || 0;
+    el.remove();
+    return w;
+  } catch {
+    return 0;
+  }
+}
 
 export interface FixedFit {
   /** Camera offset from TARGET (before any user zoom). */
@@ -94,8 +124,13 @@ const _up = new THREE.Vector3();
  * portrait viewports use the larger top / bottom insets and the frame is fitted to the width.
  */
 export function fixedFit(width: number, height: number, fovY: number): FixedFit {
-  const portrait = width < height || width < 720;
-  const ins = portrait ? INSETS_PORTRAIT : INSETS_LANDSCAPE;
+  const phoneLandscape = isPhoneLandscape(width, height);
+  const portrait = height > width || (width < 720 && !phoneLandscape);
+  const ins = portrait
+    ? INSETS_PORTRAIT
+    : phoneLandscape
+      ? { ...INSETS_PHONE_LANDSCAPE, left: INSETS_PHONE_LANDSCAPE.left + safePx("left"), right: INSETS_PHONE_LANDSCAPE.right + safePx("right") }
+      : INSETS_LANDSCAPE;
   const aspect = Math.max(0.05, width / Math.max(1, height));
   const pitch = THREE.MathUtils.degToRad(FIXED_PITCH_DEG);
   _fwd.set(0, -Math.sin(pitch), -Math.cos(pitch));

@@ -30,7 +30,9 @@ import { DockFrame } from "./ui/WarCommon";
 import type { DockKind } from "./ui/warLogic";
 import { S } from "./ui/strings";
 import { NetDock } from "./ui/NetDock";
+import { NetStatus } from "./ui/NetStatus";
 import { isTypingTarget } from "./ui/keyGuard";
+import { PhoneMode } from "./ui/PhoneMode";
 
 export default function App() {
   const game = useStore((s) => s.game);
@@ -90,7 +92,14 @@ export default function App() {
   };
 
   // Chưa có ván: menu chính, chơi một mình, tạo/tham gia phòng (src/ui/menu)
-  if (!game) return <MenuRoot />;
+  if (!game)
+    return (
+      <>
+        <MenuRoot />
+        <NetStatus />
+        <PhoneMode />
+      </>
+    );
 
   const onDock = (k: DockKind) => {
     setDock((d) => (d === k ? null : k));
@@ -153,7 +162,9 @@ export default function App() {
       )}
       {tutorialOpen && <TutorialOverlay onClose={closeTutorial} />}
       <NetDock variant="game" />
+      <NetStatus />
       <GameOverModal />
+      <PhoneMode />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import "@fontsource/crimson-text/400.css";
 import "@fontsource/crimson-text/600.css";
 import App from "./App";
 import "./index.css";
+import "./ui/phone.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

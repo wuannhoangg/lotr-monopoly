@@ -441,3 +441,14 @@ export const S = {
     },
   },
 } as const;
+
+/** Chế độ điện thoại: xoay ngang, toàn màn hình, thêm vào màn hình chính (src/ui/PhoneMode.tsx) */
+export const PHONE_S = {
+  rotateTitle: "Xoay ngang điện thoại để chơi",
+  rotateSub: "Trung Địa Tỷ Phú cần màn hình ngang. Xoay máy sang ngang để bàn cờ hiện đủ.",
+  playPortrait: "Cứ chơi dọc",
+  enterFull: "Toàn màn hình",
+  exitFull: "Thoát toàn màn hình",
+  iosHint: "Thêm vào Màn hình chính để chơi toàn màn hình: bấm Chia sẻ rồi chọn \"Thêm vào Màn hình chính\".",
+  iosHintOk: "Đã hiểu",
+};

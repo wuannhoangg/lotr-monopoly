@@ -806,7 +806,8 @@ function rebind(room: TransportRoom | null): void {
 function housekeeping(): void {
   const s = useLobby.getState();
   const live = activeRoom() ? currentTransportRoom() : null;
-  if (live !== bound) {
+  // a rebuilt peer (app switching, DESIGN-MULTIPLAYER.md 10e) is a new Peer object on the same room: bind to it again
+  if (live !== bound || (live !== null && (live.peer ?? null) !== boundPeer)) {
     if (joined || joining) leaveVoice({ forget: !live });
     if (!live && bound) rememberWant(null); // the room was left or closed: no rejoin for it
     rebind(live);
@@ -839,6 +840,8 @@ function teardownForPageLeave(): void {
   joining = false;
   closeAllCalls();
   stopMedia();
+  // the wish to be in voice is kept: the next housekeeping tick joins again, listen-only (no microphone without a click)
+  autoTriedFor = null;
 }
 
 // ------------------------------------------------------------------ start (module side effects, once per page)

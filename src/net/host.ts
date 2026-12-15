@@ -27,15 +27,15 @@ import {
 import { redactState } from "./redact";
 import { generateRoomCode } from "./code";
 import { NET_TEXT } from "./text";
-import type { ChatEvent, LobbySeat, LobbyView } from "./lobbyTypes";
-import { DEFAULT_TIMING, type GameSink, type HostSnapshot, type NetTiming } from "./session";
+import type { AwaySeat, ChatEvent, LobbySeat, LobbyView } from "./lobbyTypes";
+import { LINK_OK } from "./lobbyTypes";
+import { DEFAULT_TIMING, LINK_BACK_CHIP_MS, type GameSink, type HostSnapshot, type NetTiming } from "./session";
+import { awayPhase, devMuted, peerLost, seatHoldMs } from "./lifecycle";
 
 /** Race ids 0..4 (see src/game/buffs.ts RACE_ID). */
 const RACE_COUNT = 5;
 /** Messages per peer per second before extra ones are dropped (protocol.ts MAX_MESSAGES_PER_SECOND) */
 const RATE_LIMIT = 20;
-/** A seated peer is treated as lost after this much silence, or four ping intervals if those are longer. */
-const LIVENESS_MS = 12_000;
 
 interface HostSeat {
   kind: SeatKind;
@@ -96,6 +96,11 @@ export class NetHost {
   /** Accepted chat times per seat (the last minute), for the rate limit */
   private readonly chatTimes = new Map<number, number[]>();
   private readonly onChatFn: ((ev: ChatEvent) => void) | undefined;
+  // --- app switching ---
+  /** Guest seats whose tab said it is away (guestAway): since when, and until when the seat is kept while silent */
+  private readonly awayBySeat = new Map<number, { since: number; until: number }>();
+  private awayKey = "";
+  private linkTimer: ReturnType<typeof setTimeout> | null = null;
 
   private constructor(room: TransportRoom, code: string, opts: HostOptions, hostName: string) {
     this.room = room;
@@ -142,6 +147,7 @@ export class NetHost {
     h.unsubs.push(room.onMessage((from, raw) => h.onMessage(from, raw)));
     h.unsubs.push(room.onPeerJoin((peer) => h.onPeerJoin(peer)));
     h.unsubs.push(room.onPeerLeave((peer) => h.onPeerLeave(peer)));
+    if (room.onBroker) h.unsubs.push(room.onBroker((up) => h.onBroker(up)));
     h.pingTimer = setInterval(() => h.pingAll(), h.timing.pingMs);
     h.sink.setDispatch((a) => h.submit(a));
     if (opts.restore) h.resumeRestored();
@@ -182,6 +188,8 @@ export class NetHost {
     }
     if (this.aiTimer) clearTimeout(this.aiTimer);
     if (this.pingTimer) clearInterval(this.pingTimer);
+    if (this.linkTimer) clearTimeout(this.linkTimer);
+    this.linkTimer = null;
     for (const t of this.graceTimers.values()) clearTimeout(t);
     this.graceTimers.clear();
     this.unsubs.forEach((u) => u());
@@ -343,7 +351,7 @@ export class NetHost {
       return;
     }
     // a lost connection (in the lobby or in a game) keeps the seat for the grace period: a reload or a flaky link comes back
-    this.notifyAll(NET_TEXT.peerLost(seat.name));
+    this.notifyAll(this.awayBySeat.has(i) ? NET_TEXT.guestLost(seat.name) : NET_TEXT.peerLost(seat.name));
     this.startGrace(i);
     this.publishLobby();
   }
@@ -351,6 +359,7 @@ export class NetHost {
   private graceExpired(i: number): void {
     if (this.closed) return;
     this.graceTimers.delete(i);
+    this.awayBySeat.delete(i);
     const seat = this.seats[i];
     if (seat.connected) return;
     if (!this.started) {
@@ -410,6 +419,12 @@ export class NetHost {
       case "leave":
         this.dropPeer(from, true);
         break;
+      case "guestAway":
+        this.markAway(i, true);
+        break;
+      case "guestBack":
+        this.markAway(i, false);
+        break;
       // --- chat ---
       case "chat":
         this.acceptChat(i, from, msg.text);
@@ -440,6 +455,8 @@ export class NetHost {
         }
         seat.connected = true;
         seat.peerId = peer;
+        this.awayBySeat.delete(i);
+        this.publishAway();
         this.room.send(peer, encode({ v: 1, t: "welcome", seat: i, token: seat.token!, lobby: this.publicLobby() }));
         this.sendChatHistory(peer);
         if (this.started && this.game) {
@@ -574,18 +591,92 @@ export class NetHost {
   }
 
   private pingAll(): void {
+    if (devMuted()) return; // a muted page (DEV test hook) is frozen: it judges nobody
     const now = Date.now();
-    const limit = Math.max(LIVENESS_MS, this.timing.pingMs * 4);
+    const limit = Math.max(this.timing.livenessMs, this.timing.pingMs * 4);
     for (let i = 1; i < SEAT_COUNT; i++) {
       const seat = this.seats[i];
       if (seat.kind !== "human" || !seat.connected || !seat.peerId) continue;
-      // a closed tab whose connection never reported a close: the seat is dropped like a lost link (grace starts)
-      if (now - (this.heardAt.get(seat.peerId) ?? now) > limit) {
+      // a closed tab whose connection never reported a close: the seat is dropped like a lost link (grace starts).
+      // A guest that said guestAway is not counted as lost until its away window has ended.
+      if (peerLost(now, this.heardAt.get(seat.peerId) ?? now, this.awayBySeat.get(i)?.until, limit)) {
         this.dropPeer(seat.peerId, false);
         continue;
       }
       this.room.send(seat.peerId, encode({ v: 1, t: "ping", ts: now }));
     }
+    this.publishAway();
+  }
+
+  // ---------------------------------------------------------------- app switching (DESIGN-MULTIPLAYER.md 10e)
+
+  /**
+   * This tab is going to the background (page lifecycle). The guests are told at once, best effort: a frozen page
+   * may not get the message out, then the guests' own silence rule applies.
+   */
+  onAway(closing = false): void {
+    if (this.closed) return;
+    this.room.send(null, encode({ v: 1, t: "hostAway", closing }));
+  }
+
+  /**
+   * The page runs again after a freeze or a background period. The link is repaired (TransportRoom.recover), the
+   * guests get a fresh silence window (the silence was ours, not theirs), and the guests hear "hostBack".
+   */
+  onResume(): void {
+    if (this.closed) return;
+    this.room.recover?.();
+    const now = Date.now();
+    for (let i = 1; i < SEAT_COUNT; i++) {
+      const seat = this.seats[i];
+      if (seat.kind === "human" && seat.connected && seat.peerId) this.heardAt.set(seat.peerId, now);
+    }
+    this.room.send(null, encode({ v: 1, t: "hostBack" }));
+    this.pingAll();
+    // the AI clock may have been frozen with the page: its step is due again
+    if (this.started && this.game) this.scheduleAi(this.timing.aiDelayMs);
+  }
+
+  /** The signalling link (broker) went down or came back: the host's own chip says so. */
+  private onBroker(up: boolean): void {
+    if (this.closed) return;
+    if (this.linkTimer) clearTimeout(this.linkTimer);
+    this.linkTimer = null;
+    if (!up) {
+      this.view({ link: { phase: "reconnecting", until: null } });
+      return;
+    }
+    this.view({ link: { phase: "back", until: Date.now() + LINK_BACK_CHIP_MS } });
+    this.linkTimer = setTimeout(() => {
+      this.linkTimer = null;
+      this.view({ link: LINK_OK });
+    }, LINK_BACK_CHIP_MS);
+  }
+
+  /** A guest said its tab is away (or back). The seat is kept for the away window (guestAwayMaxMs). */
+  private markAway(i: number, away: boolean): void {
+    if (away) {
+      const now = Date.now();
+      this.awayBySeat.set(i, { since: now, until: now + this.timing.guestAwayMaxMs });
+    } else {
+      this.awayBySeat.delete(i);
+    }
+    this.publishAway();
+  }
+
+  /** Host view: the guest seats that are away ("away" for the first hostAwayNoticeMs, then "lost"). Written only on change. */
+  private publishAway(): void {
+    if (this.closed) return;
+    const now = Date.now();
+    const list: AwaySeat[] = [];
+    for (const [i, a] of this.awayBySeat) {
+      if (this.seats[i].kind !== "human" || a.until <= now) continue;
+      list.push({ seat: i, phase: awayPhase(now, a.since, this.timing.hostAwayNoticeMs) });
+    }
+    const key = JSON.stringify(list);
+    if (key === this.awayKey) return;
+    this.awayKey = key;
+    this.view({ awaySeats: list });
   }
 
   // ---------------------------------------------------------------- lobby publishing
@@ -706,9 +797,11 @@ export class NetHost {
   private startGrace(i: number): void {
     const old = this.graceTimers.get(i);
     if (old) clearTimeout(old);
+    // a guest that said guestAway keeps its seat for the rest of its away window, then the normal grace
+    const ms = seatHoldMs(Date.now(), this.awayBySeat.get(i)?.until, this.timing.graceMs);
     this.graceTimers.set(
       i,
-      setTimeout(() => this.graceExpired(i), this.timing.graceMs),
+      setTimeout(() => this.graceExpired(i), ms),
     );
   }
 
@@ -719,6 +812,7 @@ export class NetHost {
   }
 
   private freeSeat(i: number): void {
+    this.awayBySeat.delete(i);
     const timer = this.graceTimers.get(i);
     if (timer) {
       clearTimeout(timer);

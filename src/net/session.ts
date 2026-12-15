@@ -32,11 +32,37 @@ export interface NetTiming {
   pingMs: number;
   /** Client: how long the whole join (room, hello, welcome) may take */
   joinTimeoutMs: number;
-  /** Client: how long to wait for the host after its connection dropped, before the room is closed */
+  /**
+   * Client: how long the room is kept while the host is away or unreachable (auto-retry all the time), then the room
+   * closes. Before this, the host's absence is only a calm notice (see hostAwayNoticeMs).
+   */
   hostBackMs: number;
-  /** Client: silence from the host (ms) that closes the room */
+  /** Client: silence from the host (ms) after which the host counts as away (a calm notice starts) */
   hostSilentMs: number;
+  /** Client: for this long after the host went away the guest shows only a calm "tạm rời đi" notice (HOST_AWAY_NOTICE_MS) */
+  hostAwayNoticeMs: number;
+  /** Client: the room is kept this long when the host said it is closing its page (HOST_UNLOAD_MAX_MS) */
+  hostUnloadMaxMs: number;
+  /** Host: a seated peer silent for this long is treated as lost (a peer that said guestAway gets guestAwayMaxMs instead) */
+  livenessMs: number;
+  /** Host: how long the seat of a guest that said guestAway is kept while it is silent (AWAY_MAX_MS) */
+  guestAwayMaxMs: number;
+  /** Client: first wait between two tries to repair the link while the host is away or lost (doubles up to retryMaxMs) */
+  retryMs: number;
+  retryMaxMs: number;
 }
+
+/** Guests show a calm "Chủ phòng tạm rời đi" notice (with a countdown) for this long; the game just waits. */
+export const HOST_AWAY_NOTICE_MS = 60_000;
+/** Longest absence that is survived: the seat (host side) or the room (guest side) is kept this long, with auto-retry. */
+export const AWAY_MAX_MS = 180_000;
+/** The "back" chip ("Đã kết nối lại") stays this long after a return. */
+export const LINK_BACK_CHIP_MS = 3_000;
+/**
+ * The host said it is closing its page (pagehide, a reload or a closed tab): the room is kept this long for a return
+ * (the old reload window). A closed tab is then reported in about this time; a frozen one gets the full window.
+ */
+export const HOST_UNLOAD_MAX_MS = 15_000;
 
 export const DEFAULT_TIMING: NetTiming = {
   graceMs: 30_000,
@@ -45,9 +71,15 @@ export const DEFAULT_TIMING: NetTiming = {
   pingMs: 3_000,
   joinTimeoutMs: 12_000,
   // a host reload is recoverable (the saved room comes back under the same id); a closed tab is not.
-  // 15 s covers a reload with the 3 s-ping timeouts in between; a closed host is reported after about this long.
-  hostBackMs: 15_000,
+  // The room is kept AWAY_MAX_MS (3 min) while the host is away: see DESIGN-MULTIPLAYER.md 10e.
+  hostBackMs: AWAY_MAX_MS,
   hostSilentMs: 10_000,
+  hostAwayNoticeMs: HOST_AWAY_NOTICE_MS,
+  hostUnloadMaxMs: HOST_UNLOAD_MAX_MS,
+  livenessMs: 12_000,
+  guestAwayMaxMs: AWAY_MAX_MS,
+  retryMs: 1_500,
+  retryMaxMs: 8_000,
 };
 
 // ------------------------------------------------------------------ guest: rejoin token (sessionStorage, per tab)

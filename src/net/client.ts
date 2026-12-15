@@ -5,8 +5,10 @@ import type { Action, GameState } from "../game/types";
 import { RoomNotFoundError, type Transport, type TransportRoom } from "./transport";
 import { encode, parseHostMsg, type HostMsg, type WireLobby } from "./protocol";
 import { actionErrorText, NET_TEXT, rejectText } from "./text";
-import type { ChatEvent, LobbySeat, LobbyView } from "./lobbyTypes";
-import { clearRejoin, DEFAULT_TIMING, loadRejoin, saveRejoin, type GameSink, type NetTiming } from "./session";
+import type { ChatEvent, LinkInfo, LobbySeat, LobbyView } from "./lobbyTypes";
+import { LINK_OK } from "./lobbyTypes";
+import { clearRejoin, DEFAULT_TIMING, LINK_BACK_CHIP_MS, loadRejoin, saveRejoin, type GameSink, type NetTiming } from "./session";
+import { hostPhase, RetryClock, type HostWatchLimits } from "./lifecycle";
 
 export interface ClientOptions {
   view: (patch: Partial<LobbyView>) => void;
@@ -45,11 +47,19 @@ export class NetClient {
   private helloTimer: ReturnType<typeof setInterval> | null = null;
   private welcomed = false;
   private joinTimer: ReturnType<typeof setTimeout> | null = null;
-  private hostBackTimer: ReturnType<typeof setTimeout> | null = null;
   private joinWaiter: { resolve: () => void; reject: (e: Error) => void } | null = null;
   private closed = false;
   // --- chat ---
   private readonly onChatFn: ((ev: ChatEvent) => void) | undefined;
+  // --- app switching (DESIGN-MULTIPLAYER.md 10e) ---
+  /** When the host first looked away (hostAway, link loss, silence); null while the host is fine */
+  private awaySince: number | null = null;
+  /** The host said hostAway itself: only hostBack or a new hostHello clears that (pings do not, see onMessage) */
+  private awayExplicit = false;
+  /** The explicit hostAway said the host page is closing: the short window applies (hostUnloadMaxMs) */
+  private awayClosing = false;
+  private link: LinkInfo = LINK_OK;
+  private readonly retry: RetryClock;
 
   private constructor(room: TransportRoom, opts: ClientOptions) {
     this.onChatFn = opts.onChat;
@@ -60,6 +70,7 @@ export class NetClient {
     this.sink = opts.sink;
     this.timing = { ...DEFAULT_TIMING, ...opts.timing };
     this.token = loadRejoin(opts.code) ?? null;
+    this.retry = new RetryClock(this.timing.retryMs, this.timing.retryMaxMs);
   }
 
   /**
@@ -130,7 +141,7 @@ export class NetClient {
     const c = new NetClient(room, opts);
     c.unsubs.push(room.onMessage((from, raw) => c.onMessage(from, raw)));
     c.unsubs.push(room.onPeerLeave((peer) => c.onPeerLeave(peer)));
-    c.watchdog = setInterval(() => c.checkHost(), 2000);
+    c.watchdog = setInterval(() => c.checkHost(), 1000);
     // hello can be lost while the WebRTC channel settles: resend every 1.5 s until welcomed
     c.helloTimer = setInterval(() => {
       if (!c.welcomed) c.sendHello();
@@ -221,18 +232,26 @@ export class NetClient {
       if (this.hostPeer !== null && this.hostPeer !== from) return;
       this.hostPeer = from;
       this.lastHostAt = Date.now();
-      if (this.hostBackTimer) {
-        clearTimeout(this.hostBackTimer);
-        this.hostBackTimer = null;
-        this.view({ notice: null });
-      }
+      this.backFromAway(this.lastHostAt);
       this.sendHello();
       return;
     }
     // welcome and reject only ever come from the host: they may arrive before hostHello was seen (subscription race)
     if ((msg.t === "welcome" || msg.t === "reject") && this.hostPeer === null) this.hostPeer = from;
     if (from !== this.hostPeer) return;
-    this.lastHostAt = Date.now();
+    const now = Date.now();
+    this.lastHostAt = now;
+    if (msg.t === "hostAway") {
+      // the host's page is going to the background: the calm notice starts (the game waits, nobody takes the host's seat)
+      this.awaySince = this.awaySince ?? now;
+      this.awayExplicit = true;
+      this.awayClosing = msg.closing;
+      this.checkHost();
+      return;
+    }
+    // A word from the host clears an absence that came from silence or a lost link. An explicit hostAway is cleared
+    // by hostBack only: a host that is leaving may still answer for a moment, and welcome only answers my own hello.
+    if (msg.t === "hostBack" || (!this.awayExplicit && msg.t !== "welcome")) this.backFromAway(now);
 
     switch (msg.t) {
       case "welcome":
@@ -312,25 +331,102 @@ export class NetClient {
     }
   }
 
-  // ---------------------------------------------------------------- liveness
+  // ---------------------------------------------------------------- liveness and app switching (DESIGN-MULTIPLAYER.md 10e)
 
   private onPeerLeave(peer: string): void {
     if (peer !== this.hostPeer) return;
     this.hostPeer = null;
-    // Lobby and game alike: the transport redials the host, and a reloaded host (restored room) answers hostHello.
-    // Only when the host does not come back within hostBackMs is the room closed.
-    this.view({ notice: NET_TEXT.hostLost });
-    this.hostBackTimer = setTimeout(() => {
-      this.hostBackTimer = null;
-      this.closeWith("closed", NET_TEXT.hostLeft);
-    }, this.timing.hostBackMs);
+    // Lobby and game alike: the transport redials the host, and a reloaded or resumed host answers hostHello. The host
+    // is away from now on: a calm notice for hostAwayNoticeMs, then retries until hostBackMs (see checkHost).
+    if (this.awaySince === null) this.awaySince = Date.now();
+    this.checkHost();
   }
 
+  /**
+   * Once a second (and on every away event). Decides from timestamps, so a throttled timer only runs late:
+   * ok, away (calm notice with countdown), lost (notice over, still retried), or closed (hostBackMs passed).
+   */
   private checkHost(): void {
-    if (this.closed || !this.hostPeer) return;
-    if (Date.now() - this.lastHostAt > this.timing.hostSilentMs) {
-      this.closeWith("closed", NET_TEXT.hostSilent);
+    if (this.closed) return;
+    if (this.hostPeer === null && this.awaySince === null) return; // not joined yet
+    const now = Date.now();
+    const v = hostPhase(now, { lastHeardAt: this.lastHostAt, awaySince: this.awaySince }, this.limits());
+    if (v.phase === "closed") {
+      this.closeWith("closed", this.hostPeer === null ? NET_TEXT.hostLeft : NET_TEXT.hostSilent);
+      return;
     }
+    if (v.phase === "ok") {
+      this.retry.reset();
+      if (this.link.phase === "away" || this.link.phase === "lost") this.setLink({ phase: "back", until: now + LINK_BACK_CHIP_MS });
+      else if (this.link.phase === "back" && now >= (this.link.until ?? now)) this.setLink(LINK_OK);
+      return;
+    }
+    // silence is an absence too: its start is kept, so the next word from the host clears it
+    if (this.awaySince === null) this.awaySince = this.lastHostAt + this.timing.hostSilentMs;
+    this.setLink(v.phase === "away" ? { phase: "away", until: v.noticeEndsAt } : { phase: "lost", until: null });
+    // keep repairing the link while the host is away or lost: a dial, then hello (it reclaims the seat when the host
+    // dropped it). Due on a timestamp, so the attempts are spaced by the backoff even when the timer is throttled.
+    if (this.retry.due(now)) {
+      this.retry.attempted(now);
+      this.room.recover?.();
+      this.sendHello();
+    }
+  }
+
+  private limits(): HostWatchLimits {
+    // a host that says it is closing gets the short window, and its notice lasts that whole window
+    if (this.awayClosing) return { silentMs: this.timing.hostSilentMs, noticeMs: this.timing.hostUnloadMaxMs, maxMs: this.timing.hostUnloadMaxMs };
+    return { silentMs: this.timing.hostSilentMs, noticeMs: this.timing.hostAwayNoticeMs, maxMs: this.timing.hostBackMs };
+  }
+
+  /** The host is here again: the "back" chip shows for LINK_BACK_CHIP_MS and the retries stop. */
+  private backFromAway(now: number): void {
+    const wasAway = this.awaySince !== null;
+    this.awaySince = null;
+    this.awayExplicit = false;
+    this.awayClosing = false;
+    if (!wasAway) return;
+    this.retry.reset();
+    this.setLink({ phase: "back", until: now + LINK_BACK_CHIP_MS });
+  }
+
+  private setLink(link: LinkInfo): void {
+    if (this.link.phase === link.phase && this.link.until === link.until) return;
+    this.link = link;
+    this.view({ link });
+  }
+
+  /** This tab is going to the background: the host keeps my seat for the away window (best effort). */
+  onAway(): void {
+    if (this.closed || !this.hostPeer) return;
+    this.room.send(this.hostPeer, encode({ v: 1, t: "guestAway" }));
+  }
+
+  /**
+   * This tab runs again after a freeze or a background period. My silence was not the host's: the clock restarts, the
+   * link is repaired, the host hears guestBack, and hello reclaims my seat if the host dropped it.
+   */
+  onResume(): void {
+    if (this.closed) return;
+    const now = Date.now();
+    this.lastHostAt = now;
+    // no host link: the notice restarts from now (the window is not charged with my own freeze)
+    this.awaySince = this.hostPeer === null ? now : null;
+    this.awayExplicit = false;
+    this.retry.reset();
+    this.room.recover?.();
+    if (this.hostPeer) this.room.send(this.hostPeer, encode({ v: 1, t: "guestBack" }));
+    this.sendHello();
+    this.checkHost();
+  }
+
+  /** The player pressed "Thử lại": repair the link now, not at the next backoff. */
+  retryNow(): void {
+    if (this.closed) return;
+    this.retry.reset();
+    this.room.recover?.();
+    this.sendHello();
+    this.checkHost();
   }
 
   // ---------------------------------------------------------------- end of session
@@ -358,7 +454,6 @@ export class NetClient {
     if (this.helloTimer) clearInterval(this.helloTimer);
     this.helloTimer = null;
     if (this.joinTimer) clearTimeout(this.joinTimer);
-    if (this.hostBackTimer) clearTimeout(this.hostBackTimer);
     this.unsubs.forEach((u) => u());
     this.sink.setDispatch(null);
     this.sink.reset();
