@@ -1,0 +1,57 @@
+# Builds the game and publishes dist/ to GitHub Pages (static, no backend).
+#
+# Owner setup (once): repo Settings > Pages > Build and deployment > Source: "GitHub Actions".
+# The first push to main then publishes https://<user>.github.io/<repo>/.
+#
+# Optional TURN relay for hard NATs (see DESIGN-MULTIPLAYER.md section 12). Values are compiled into the
+# public JavaScript bundle, so use a relay account you are willing to expose. Add them as repository
+# secrets and uncomment the three env lines in the build step:
+#   VITE_TURN_URLS  e.g. turn:turn.example.com:3478
+#   VITE_TURN_USER  TURN username
+#   VITE_TURN_CRED  TURN credential
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        env:
+          # Project pages are served under /<repo>/. Change this if the site is a user page or a custom domain.
+          VITE_BASE: /${{ github.event.repository.name }}/
+          # VITE_TURN_URLS: ${{ secrets.VITE_TURN_URLS }}
+          # VITE_TURN_USER: ${{ secrets.VITE_TURN_USER }}
+          # VITE_TURN_CRED: ${{ secrets.VITE_TURN_CRED }}
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

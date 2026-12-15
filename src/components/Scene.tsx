@@ -1,0 +1,81 @@
+// R3F scene: golden-hour sky dome, soft fog, one shadow-casting sun + hemisphere + warm rim light,
+// distant mountains, ground mist, fireflies, the board, pieces, dice and camera, with light postprocessing.
+import { Canvas } from "@react-three/fiber";
+import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
+import * as THREE from "three";
+import type { GameState } from "../game/types";
+import { Board } from "./Board";
+import { Piece } from "./Piece";
+import { Dice } from "./Dice";
+import { NazgulToken } from "./NazgulToken";
+import { CameraRig } from "./CameraRig";
+import { FOG_COLOR, GodRays, GroundMist, Mountains, SUN_POS, SkyDome, Stars, SunGlow } from "../world/environment";
+import { Terrain } from "../world/terrain";
+import { Fireflies } from "../world/particles";
+import { FxLayer } from "../fx";
+import { PerfProbe } from "../world/perfProbe";
+import { QualityGovernor, useQuality } from "../world/quality";
+
+export function Scene({ game, pieces }: { game: GameState; pieces: number[] }) {
+  // quality presets (see src/world/quality.tsx): pixel ratio, shadows, bloom and MSAA follow the level
+  const { preset: q } = useQuality();
+  return (
+    <Canvas
+      shadows={q.shadows ? "soft" : false}
+      dpr={q.dpr}
+      camera={{ position: [0, 40, 50], fov: 28, near: 0.5, far: 400 }}
+      gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.12 }}
+      style={{ position: "absolute", inset: 0 }}
+    >
+      <color attach="background" args={[FOG_COLOR]} />
+      <fog attach="fog" args={[FOG_COLOR, 150, 420]} />
+      <SkyDome />
+      <Stars />
+      <SunGlow />
+      <GodRays />
+
+      {/* dusk lighting: warm rose-tinted hemisphere fill, one low soft-shadowed amber sun, rim light from behind */}
+      <hemisphereLight args={["#ffc6a0", "#2a2030", 0.85]} />
+      <directionalLight
+        key={`sun-${q.shadowMap}`}
+        position={SUN_POS}
+        intensity={2.5}
+        color="#ffb36a"
+        castShadow={q.shadows}
+        shadow-mapSize={[q.shadowMap, q.shadowMap]}
+        shadow-radius={4}
+        shadow-camera-left={-26}
+        shadow-camera-right={26}
+        shadow-camera-top={26}
+        shadow-camera-bottom={-26}
+        shadow-camera-near={1}
+        shadow-camera-far={90}
+        shadow-bias={-0.0006}
+      />
+      <directionalLight position={[24, 12, 22]} intensity={0.55} color="#ff7a5a" />
+      {/* golden rim light from behind the board: lights the far edges and the plinth top */}
+      <directionalLight position={[-18, 10, -26]} intensity={1.1} color="#ffc878" />
+
+      <Terrain />
+      <Mountains />
+      <GroundMist />
+      <Fireflies />
+
+      <Board game={game} />
+      {game.players.map((p) => (
+        <Piece key={p.id} player={p} slot={p.id} pieceId={pieces[p.id] ?? p.id} />
+      ))}
+      <NazgulToken />
+      <Dice dice={game.dice} />
+      <CameraRig />
+      <FxLayer />
+      <QualityGovernor />
+      <PerfProbe />
+
+      <EffectComposer multisampling={q.msaa}>
+        {q.bloom && <Bloom intensity={0.8} luminanceThreshold={0.6} luminanceSmoothing={0.25} mipmapBlur resolutionScale={q.bloomScale} />}
+        <Vignette offset={0.38} darkness={0.4} />
+      </EffectComposer>
+    </Canvas>
+  );
+}

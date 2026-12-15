@@ -1,0 +1,260 @@
+// Wire protocol between host and clients. JSON text messages, each with `v` and `t`.
+// See DESIGN-MULTIPLAYER.md section 5. Guards are hand-written (no schema dependency).
+import type { Action, AiDifficulty, PersonalityId, Stance, Tactic, SpellId, TradeOffer } from "../game/types";
+import type { GameState } from "../game/types";
+
+export const PROTOCOL_VERSION = 1;
+export const MAX_MESSAGE_BYTES = 512 * 1024;
+export const MAX_MESSAGES_PER_SECOND = 20;
+/** Seats at the table (also the maximum number of players) */
+export const SEAT_COUNT = 4;
+
+export type SeatKind = "human" | "ai" | "open";
+
+/** Public lobby seat (no tokens, no peer ids). */
+export interface WireSeat {
+  kind: SeatKind;
+  name: string;
+  race: number;
+  personality?: PersonalityId;
+  difficulty?: AiDifficulty;
+  ready: boolean;
+  connected: boolean;
+}
+
+/** Public lobby snapshot, owned by the host. */
+export interface WireLobby {
+  code: string;
+  hostName: string;
+  seats: WireSeat[];
+  difficulty: AiDifficulty;
+  started: boolean;
+  /** Player id (game index) -> seat index. Empty before the game starts. */
+  gameSeats: number[];
+}
+
+export type RejectReason = "full" | "started" | "version" | "closed" | "badName" | "raceTaken" | "badHello";
+export type ActionError = "notYourTurn" | "notHost" | "badAction" | "illegal" | "notStarted" | "gameOver" | "rateLimited";
+
+// ------------------------------------------------------------------ client -> host
+
+export type ClientMsg =
+  | { v: 1; t: "hello"; name: string; token?: string }
+  | { v: 1; t: "seat"; name?: string; race?: number; ready?: boolean }
+  | { v: 1; t: "action"; rid: string; action: Action }
+  | { v: 1; t: "pong"; ts: number }
+  /** The client leaves on purpose: the host hands the seat over at once (no grace period) */
+  | { v: 1; t: "leave" };
+
+// ------------------------------------------------------------------ host -> client
+
+export type HostMsg =
+  | { v: 1; t: "hostHello"; code: string }
+  | { v: 1; t: "welcome"; seat: number; token: string; lobby: WireLobby }
+  | { v: 1; t: "reject"; reason: RejectReason }
+  | { v: 1; t: "lobby"; lobby: WireLobby }
+  /** Full redacted state for one player. Events travel inside `state.events` with `state.eventSeq`. */
+  | { v: 1; t: "state"; rev: number; state: GameState }
+  | { v: 1; t: "actionAck"; rid: string; ok: boolean; error?: ActionError }
+  | { v: 1; t: "notice"; text: string }
+  | { v: 1; t: "ping"; ts: number }
+  | { v: 1; t: "kick"; reason: string }
+  | { v: 1; t: "roomClosed"; reason: string };
+
+// ------------------------------------------------------------------ encoding
+
+export function encode(msg: ClientMsg | HostMsg): string {
+  return JSON.stringify(msg);
+}
+
+/** Parses raw text into an object with a string `t`. Returns null for oversize, non-JSON, or wrong shape. */
+export function decodeRaw(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) return null;
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (!isObj(data) || data.v !== PROTOCOL_VERSION || typeof data.t !== "string") return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------ guards
+
+export const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+const isInt = (x: unknown, min: number, max: number): x is number =>
+  typeof x === "number" && Number.isInteger(x) && x >= min && x <= max;
+const isTile = (x: unknown): x is number => isInt(x, 0, 39);
+const isPlayerId = (x: unknown): x is number => isInt(x, 0, SEAT_COUNT - 1);
+const STANCES: Stance[] = ["shieldwall", "counter", "skirmish"];
+const TACTICS: Tactic[] = ["charge", "flank", "barrage"];
+const SPELLS: SpellId[] = ["eagles", "earthquake", "eye", "balrog", "ward", "dragonfire"];
+
+export function sanitizeName(x: unknown): string | null {
+  if (typeof x !== "string") return null;
+  // strip control characters, trim, cap length
+  const s = x.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
+  return s.length > 0 ? s : null;
+}
+
+function isTradeOffer(x: unknown): x is TradeOffer {
+  if (!isObj(x)) return false;
+  const tileList = (v: unknown) => Array.isArray(v) && v.length <= 40 && v.every(isTile);
+  return (
+    isPlayerId(x.from) &&
+    isPlayerId(x.to) &&
+    isInt(x.cashFrom, 0, 1e9) &&
+    isInt(x.cashTo, 0, 1e9) &&
+    tileList(x.tilesFrom) &&
+    tileList(x.tilesTo)
+  );
+}
+
+/**
+ * Checks the shape of an Action from a client. Game rules are NOT checked here (the engine does that).
+ * Returns false for unknown types and out-of-range fields.
+ */
+export function isActionShape(a: unknown): a is Action {
+  if (!isObj(a) || typeof a.type !== "string") return false;
+  switch (a.type) {
+    case "roll":
+    case "buy":
+    case "declineBuy":
+    case "auctionPass":
+    case "payJailFine":
+    case "useJailCard":
+    case "acceptTrade":
+    case "rejectTrade":
+    case "endTurn":
+    case "scout":
+    case "payRent":
+    case "duelForRing":
+    case "declineRingDuel":
+    case "destroyRing":
+      return true;
+    case "auctionBid":
+      return isInt(a.amount, 0, 1e9);
+    case "build":
+    case "sellHouse":
+    case "mortgage":
+    case "unmortgage":
+      return isTile(a.tile);
+    case "proposeTrade":
+      return isTradeOffer(a.offer);
+    case "recruit":
+      return typeof a.unit === "string" && a.unit.length <= 32 && isInt(a.count, 1, 99) && (a.to === "army" || a.to === "garrison");
+    case "setStance":
+      return STANCES.includes(a.stance as Stance);
+    case "invade":
+      return TACTICS.includes(a.tactic as Tactic);
+    case "cast":
+      return (
+        SPELLS.includes(a.spell as SpellId) &&
+        (a.targetPlayer === undefined || isPlayerId(a.targetPlayer)) &&
+        (a.targetTile === undefined || isTile(a.targetTile))
+      );
+    case "ultimate":
+      return a.targetPlayer === undefined || isPlayerId(a.targetPlayer);
+    default:
+      return false;
+  }
+}
+
+function isWireSeat(x: unknown): x is WireSeat {
+  if (!isObj(x)) return false;
+  return (
+    (x.kind === "human" || x.kind === "ai" || x.kind === "open") &&
+    typeof x.name === "string" &&
+    isInt(x.race, 0, 4) &&
+    typeof x.ready === "boolean" &&
+    typeof x.connected === "boolean"
+  );
+}
+
+export function isWireLobby(x: unknown): x is WireLobby {
+  if (!isObj(x)) return false;
+  return (
+    typeof x.code === "string" &&
+    typeof x.hostName === "string" &&
+    Array.isArray(x.seats) &&
+    x.seats.length === SEAT_COUNT &&
+    x.seats.every(isWireSeat) &&
+    isInt(x.difficulty, 0, 2) &&
+    typeof x.started === "boolean" &&
+    Array.isArray(x.gameSeats)
+  );
+}
+
+/** Validates a message received by the host. Returns null for anything malformed. */
+export function parseClientMsg(raw: unknown): ClientMsg | null {
+  const d = decodeRaw(raw);
+  if (!d) return null;
+  switch (d.t) {
+    case "hello": {
+      const name = sanitizeName(d.name);
+      if (!name) return null;
+      if (d.token !== undefined && (typeof d.token !== "string" || d.token.length > 64)) return null;
+      return { v: 1, t: "hello", name, token: d.token as string | undefined };
+    }
+    case "seat": {
+      if (d.name !== undefined && sanitizeName(d.name) === null) return null;
+      if (d.race !== undefined && !isInt(d.race, 0, 4)) return null;
+      if (d.ready !== undefined && typeof d.ready !== "boolean") return null;
+      return {
+        v: 1,
+        t: "seat",
+        name: d.name === undefined ? undefined : sanitizeName(d.name) ?? undefined,
+        race: d.race as number | undefined,
+        ready: d.ready as boolean | undefined,
+      };
+    }
+    case "action": {
+      // the action's shape is checked by the host, which answers a bad one with actionAck badAction
+      if (typeof d.rid !== "string" || d.rid.length > 64 || !isObj(d.action)) return null;
+      return { v: 1, t: "action", rid: d.rid, action: d.action as unknown as Action };
+    }
+    case "pong":
+      return isInt(d.ts, 0, Number.MAX_SAFE_INTEGER) ? { v: 1, t: "pong", ts: d.ts } : null;
+    case "leave":
+      return { v: 1, t: "leave" };
+    default:
+      return null;
+  }
+}
+
+/** Validates a message received by a client. Returns null for anything malformed. */
+export function parseHostMsg(raw: unknown): HostMsg | null {
+  const d = decodeRaw(raw);
+  if (!d) return null;
+  switch (d.t) {
+    case "hostHello":
+      return typeof d.code === "string" ? { v: 1, t: "hostHello", code: d.code } : null;
+    case "welcome":
+      return isInt(d.seat, 0, SEAT_COUNT - 1) && typeof d.token === "string" && isWireLobby(d.lobby)
+        ? { v: 1, t: "welcome", seat: d.seat, token: d.token, lobby: d.lobby }
+        : null;
+    case "reject":
+      return typeof d.reason === "string" ? { v: 1, t: "reject", reason: d.reason as RejectReason } : null;
+    case "lobby":
+      return isWireLobby(d.lobby) ? { v: 1, t: "lobby", lobby: d.lobby } : null;
+    case "state":
+      // Structural checks happen in client.ts (validGame-like); here only the envelope.
+      return isInt(d.rev, 0, Number.MAX_SAFE_INTEGER) && isObj(d.state)
+        ? { v: 1, t: "state", rev: d.rev, state: d.state as unknown as GameState }
+        : null;
+    case "actionAck":
+      return typeof d.rid === "string" && typeof d.ok === "boolean"
+        ? { v: 1, t: "actionAck", rid: d.rid, ok: d.ok, error: d.error as ActionError | undefined }
+        : null;
+    case "notice":
+      return typeof d.text === "string" ? { v: 1, t: "notice", text: d.text.slice(0, 200) } : null;
+    case "ping":
+      return isInt(d.ts, 0, Number.MAX_SAFE_INTEGER) ? { v: 1, t: "ping", ts: d.ts } : null;
+    case "kick":
+      return { v: 1, t: "kick", reason: typeof d.reason === "string" ? d.reason : "" };
+    case "roomClosed":
+      return { v: 1, t: "roomClosed", reason: typeof d.reason === "string" ? d.reason : "" };
+    default:
+      return null;
+  }
+}

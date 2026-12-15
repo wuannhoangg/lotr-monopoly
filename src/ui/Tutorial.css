@@ -1,0 +1,127 @@
+/* Hướng dẫn lần đầu: lớp phủ toàn màn hình + thẻ .panel.modal. Mọi class dùng tiền tố tut-. */
+
+.tut-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(20, 12, 4, 0.7), rgba(5, 3, 1, 0.88));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+}
+
+/* Ghi đè width/max-width của .modal (390px) để thẻ co theo màn hình điện thoại */
+.tut-overlay .tut-card {
+  position: relative;
+  width: min(92vw, 460px);
+  max-width: min(92vw, 460px);
+  max-height: 90vh;
+  overflow: auto;
+  margin: 0;
+  padding: 24px 22px 18px;
+  text-align: center;
+  animation: none;
+}
+
+.tut-icon {
+  font-size: 64px;
+  line-height: 1.1;
+  margin: 4px 0 6px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.tut-title {
+  font-family: var(--font-head);
+  font-size: 20px;
+  letter-spacing: 1px;
+  margin: 0 0 10px;
+  color: var(--ink);
+}
+
+.tut-text {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0 0 16px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.tut-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tut-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-dk);
+  background: var(--parchment-dk);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.tut-dot.on {
+  background: var(--gold-lt);
+  border-color: var(--gold-dk);
+  box-shadow: 0 0 6px rgba(201, 162, 39, 0.8);
+  transform: scale(1.25);
+}
+
+.tut-actions {
+  justify-content: center;
+}
+
+.tut-actions button {
+  min-width: 110px;
+}
+
+.tut-skip {
+  margin-top: 12px;
+}
+
+.tut-skip-btn {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 6px 8px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--gold-dk);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.tut-skip-btn:hover {
+  color: var(--ember);
+}
+
+.tut-skip-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .tut-icon {
+    font-size: 52px;
+  }
+  .tut-text {
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-dot {
+    transition: none;
+  }
+  .tut-overlay .tut-card {
+    animation: none;
+  }
+}

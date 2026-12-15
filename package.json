@@ -1,0 +1,39 @@
+{
+  "name": "lotr-monopoly",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "simulate": "tsx scripts/simulate.ts",
+    "test": "tsx scripts/war-test.ts && tsx scripts/magic-test.ts && tsx scripts/buff-test.ts && tsx scripts/edge-test.ts && tsx scripts/spells-test.ts && tsx scripts/tax-test.ts && tsx scripts/nazgul-test.ts && tsx scripts/ai-legal-test.ts",
+    "fuzz": "tsx scripts/fuzz.ts"
+  },
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/cinzel-decorative": "^5.3.1",
+    "@fontsource/crimson-text": "^5.3.1",
+    "@react-three/drei": "^10.3.0",
+    "@react-three/fiber": "^9.1.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "gsap": "^3.13.0",
+    "postprocessing": "^6.39.6",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.177.0",
+    "trystero": "^0.27.0",
+    "zustand": "^5.0.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.4.0",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.6",
+    "@types/three": "^0.177.0",
+    "@vitejs/plugin-react": "^4.5.2",
+    "tsx": "^4.20.3",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5"
+  }
+}

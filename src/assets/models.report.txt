@@ -1,0 +1,356 @@
+# model report: 57 files in C:\Users\Quan.Nguyen4\Downloads\Monopoly\middle-earth-monopoly\public\models
+# bbox = raw model units, AABB of POSITION accessors transformed by node hierarchy (approx.)
+
+== hero_dwarf.glb  750 KB
+   bbox size: 1.86 x 5.26 x 4.31   min [-1.02, -0.00, -2.15]  max [0.84, 5.25, 2.16]
+   triangles: 3684   meshes: 1   nodes: 2   skins: 0   materials: 1
+   animations: none
+
+== hero_elf.glb  1530 KB
+   bbox size: 1.77 x 1.78 x 0.59   min [-0.89, -0.00, -0.32]  max [0.89, 1.78, 0.27]
+   triangles: 22324   meshes: 8   nodes: 9   skins: 0   materials: 1
+   animations: none
+
+== hero_hobbit.glb  214 KB
+   bbox size: 2.01 x 5.42 x 4.88   min [-0.95, -0.00, -2.44]  max [1.06, 5.42, 2.44]
+   triangles: 3893   meshes: 1   nodes: 2   skins: 0   materials: 1
+   animations: none
+
+== hero_orc.glb  123 KB
+   bbox size: 6.26 x 4.94 x 1.65   min [-3.13, 0.42, -0.40]  max [3.13, 5.36, 1.25]
+   triangles: 2224   meshes: 2   nodes: 2   skins: 0   materials: 7
+   animations: none
+
+== hero_wizard.glb  1139 KB
+   bbox size: 3.05 x 3.08 x 2.12   min [-1.53, -0.00, -1.09]  max [1.53, 3.08, 1.03]
+   triangles: 5369   meshes: 6   nodes: 53   skins: 1   materials: 2
+   animations: 15
+     - "CharacterArmature|Death"  1.17 s  (21 channels)
+     - "CharacterArmature|Idle"  3.13 s  (9 channels)
+     - "CharacterArmature|Idle_Attacking"  1.67 s  (21 channels)
+     - "CharacterArmature|Idle_Weapon"  3.13 s  (10 channels)
+     - "CharacterArmature|PickUp"  1.25 s  (18 channels)
+     - "CharacterArmature|Punch"  0.75 s  (29 channels)
+     - "CharacterArmature|RecieveHit"  0.63 s  (16 channels)
+     - "CharacterArmature|RecieveHit_2"  0.63 s  (21 channels)
+     - "CharacterArmature|Roll"  1.00 s  (24 channels)
+     - "CharacterArmature|Run"  0.88 s  (16 channels)
+     - "CharacterArmature|Run_Weapon"  0.88 s  (16 channels)
+     - "CharacterArmature|Spell1"  1.21 s  (25 channels)
+     - "CharacterArmature|Spell2"  1.46 s  (24 channels)
+     - "CharacterArmature|Staff_Attack"  0.75 s  (23 channels)
+     - "CharacterArmature|Walk"  1.25 s  (28 channels)
+
+== monster_dragon.glb  72 KB
+   bbox size: 240.31 x 272.51 x 422.35   min [-120.16, -136.26, -211.17]  max [120.16, 136.26, 211.17]
+   triangles: 1028   meshes: 1   nodes: 1   skins: 0   materials: 1
+   animations: none
+
+== monster_eagle.glb  491 KB
+   bbox size: 260.07 x 32.16 x 121.98   min [-130.03, 13.41, -20.04]  max [130.03, 45.57, 101.94]
+   triangles: 7108   meshes: 1   nodes: 1   skins: 0   materials: 4
+   animations: none
+
+== monster_fellbeast.glb  339 KB
+   bbox size: 22.26 x 5.77 x 16.20   min [-11.13, -0.02, -10.08]  max [11.13, 5.75, 6.12]
+   triangles: 2482   meshes: 1   nodes: 108   skins: 1   materials: 6
+   animations: none
+
+== monster_hawk.glb  846 KB
+   bbox size: 4.87 x 2.26 x 2.39   min [-2.44, -0.27, -0.80]  max [2.44, 2.00, 1.59]
+   triangles: 9956   meshes: 1   nodes: 61   skins: 1   materials: 1
+   animations: 1
+     - "metarig|Fly"  1.29 s  (20 channels)
+
+== monster_nazgul.glb  205 KB
+   bbox size: 22.29 x 17.23 x 7.66   min [-11.14, -0.01, -5.32]  max [11.14, 17.22, 2.34]
+   triangles: 2984   meshes: 1   nodes: 1   skins: 0   materials: 6
+   animations: none
+
+== prop_banner.glb  34 KB
+   bbox size: 2.36 x 3.80 x 0.22   min [-1.18, 0.00, -0.11]  max [1.18, 3.80, 0.11]
+   triangles: 564   meshes: 1   nodes: 2   skins: 0   materials: 4
+   animations: none
+
+== prop_bridge.glb  71 KB
+   bbox size: 6.94 x 2.62 x 2.64   min [-3.47, -0.28, -1.25]  max [3.47, 2.34, 1.39]
+   triangles: 2880   meshes: 1   nodes: 2   skins: 0   materials: 1
+   animations: none
+
+== prop_chest.glb  1140 KB
+   bbox size: 1.18 x 0.90 x 1.62   min [-0.59, -0.00, -1.18]  max [0.59, 0.90, 0.43]
+   triangles: 22512   meshes: 2   nodes: 3   skins: 0   materials: 4
+   animations: none
+
+== prop_coins.glb  165 KB
+   bbox size: 0.14 x 0.09 x 0.14   min [-0.07, -0.00, -0.06]  max [0.07, 0.09, 0.08]
+   triangles: 3220   meshes: 1   nodes: 2   skins: 0   materials: 1
+   animations: none
+
+== prop_crown.glb  47 KB
+   bbox size: 0.89 x 0.58 x 0.89   min [-0.44, -0.13, -0.44]  max [0.44, 0.46, 0.44]
+   triangles: 840   meshes: 1   nodes: 2   skins: 0   materials: 2
+   animations: none
+
+== prop_forge.glb  655 KB
+   bbox size: 3.89 x 3.00 x 3.28   min [-2.57, -0.00, -1.66]  max [1.32, 3.00, 1.63]
+   triangles: 7659   meshes: 1   nodes: 2   skins: 0   materials: 8
+   animations: none
+
+== prop_fortress.glb  579 KB
+   bbox size: 2.13 x 1.35 x 1.96   min [-1.05, -0.05, -0.99]  max [1.07, 1.30, 0.96]
+   triangles: 9750   meshes: 1   nodes: 2   skins: 0   materials: 4
+   animations: none
+
+== prop_gate.glb  124 KB
+   bbox size: 1321.29 x 1362.30 x 233.30   min [-660.00, -50.00, -116.65]  max [661.29, 1312.30, 116.65]
+   triangles: 2000   meshes: 1   nodes: 1   skins: 0   materials: 1
+   animations: none
+
+== prop_house_cottage.glb  177 KB
+   bbox size: 0.30 x 0.28 x 0.47   min [-0.15, -0.00, -0.25]  max [0.15, 0.28, 0.22]
+   triangles: 2094   meshes: 1   nodes: 2   skins: 0   materials: 1
+   animations: none
+
+== prop_house_inn.glb  458 KB
+   bbox size: 4.03 x 3.49 x 4.02   min [-2.02, -0.01, -2.01]  max [2.01, 3.49, 2.01]
+   triangles: 7756   meshes: 1   nodes: 2   skins: 0   materials: 7
+   animations: none
+
+== prop_house_sawmill.glb  302 KB
+   bbox size: 4.40 x 2.86 x 3.28   min [-1.32, -0.05, -1.65]  max [3.08, 2.81, 1.63]
+   triangles: 4335   meshes: 1   nodes: 2   skins: 0   materials: 10
+   animations: none
+
+== prop_house_small.glb  153 KB
+   bbox size: 1.11 x 0.95 x 1.17   min [-0.54, -0.01, -0.89]  max [0.57, 0.95, 0.28]
+   triangles: 3504   meshes: 1   nodes: 2   skins: 0   materials: 5
+   animations: none
+
+== prop_house_stable.glb  434 KB
+   bbox size: 4.70 x 2.49 x 3.33   min [-3.66, -0.02, -1.28]  max [1.04, 2.47, 2.05]
+   triangles: 6246   meshes: 1   nodes: 2   skins: 0   materials: 8
+   animations: none
+
+== prop_house_tall.glb  401 KB
+   bbox size: 2.14 x 3.39 x 2.66   min [-1.07, -0.00, -1.34]  max [1.07, 3.39, 1.32]
+   triangles: 5758   meshes: 1   nodes: 2   skins: 0   materials: 9
+   animations: none
+
+== prop_hut_thatch.glb  75 KB
+   bbox size: 1.67 x 1.57 x 1.67   min [-0.84, -0.61, -0.79]  max [0.83, 0.96, 0.88]
+   triangles: 1404   meshes: 1   nodes: 1   skins: 0   materials: 5
+   animations: none
+
+== prop_mountain.glb  14 KB
+   bbox size: 10.86 x 8.39 x 4.76   min [-5.20, 0.02, -1.90]  max [5.66, 8.41, 2.86]
+   triangles: 198   meshes: 1   nodes: 1   skins: 0   materials: 3
+   animations: none
+
+== prop_oak.glb  128 KB
+   bbox size: 4.74 x 4.99 x 6.02   min [-2.79, -0.47, -2.64]  max [1.95, 4.51, 3.38]
+   triangles: 1311   meshes: 1   nodes: 1   skins: 0   materials: 7
+   animations: none
+
+== prop_pine.glb  21 KB
+   bbox size: 2.40 x 6.03 x 2.40   min [-1.24, 0.00, -7.30]  max [1.16, 6.03, -4.91]
+   triangles: 210   meshes: 1   nodes: 2   skins: 0   materials: 2
+   animations: none
+
+== prop_ring.glb  39 KB
+   bbox size: 139.52 x 147.25 x 30.47   min [-69.67, 0.00, 14.13]  max [69.84, 147.25, 44.60]
+   triangles: 3126   meshes: 3   nodes: 3   skins: 0   materials: 2
+   animations: none
+
+== prop_rock.glb  30 KB
+   bbox size: 0.62 x 0.57 x 0.70   min [-0.26, -0.02, -0.33]  max [0.36, 0.55, 0.37]
+   triangles: 632   meshes: 1   nodes: 2   skins: 0   materials: 1
+   animations: none
+
+== prop_ruins.glb  409 KB
+   bbox size: 2.26 x 1.84 x 2.26   min [-1.18, -0.66, -1.15]  max [1.08, 1.18, 1.11]
+   triangles: 5282   meshes: 51   nodes: 51   skins: 0   materials: 5
+   animations: none
+
+== prop_shield.glb  62 KB
+   bbox size: 2.01 x 2.56 x 0.60   min [-1.00, -1.50, -0.15]  max [1.00, 1.06, 0.45]
+   triangles: 1272   meshes: 1   nodes: 2   skins: 0   materials: 4
+   animations: none
+
+== prop_sword.glb  46 KB
+   bbox size: 0.53 x 2.30 x 0.12   min [-0.27, -0.38, -0.06]  max [0.27, 1.92, 0.06]
+   triangles: 872   meshes: 1   nodes: 2   skins: 0   materials: 5
+   animations: none
+
+== prop_tent.glb  44 KB
+   bbox size: 14.58 x 10.32 x 24.87   min [-7.29, -0.18, -12.43]  max [7.29, 10.15, 12.43]
+   triangles: 784   meshes: 1   nodes: 2   skins: 0   materials: 4
+   animations: none
+
+== prop_throne.glb  41 KB
+   bbox size: 185196.56 x 482467.16 x 222342.19   min [-414543.88, 394240.47, 786230.44]  max [-229347.31, 876707.63, 1008572.63]
+   triangles: 496   meshes: 14   nodes: 14   skins: 0   materials: 2
+   animations: none
+
+== prop_torch.glb  23 KB
+   bbox size: 0.28 x 1.15 x 0.44   min [-0.14, -0.27, -0.29]  max [0.14, 0.88, 0.14]
+   triangles: 386   meshes: 1   nodes: 2   skins: 0   materials: 2
+   animations: none
+
+== prop_tower_guard.glb  23 KB
+   bbox size: 1.49 x 3.84 x 1.49   min [-0.75, -0.02, -0.75]  max [0.75, 3.81, 0.75]
+   triangles: 416   meshes: 1   nodes: 2   skins: 0   materials: 2
+   animations: none
+
+== prop_tower_round.glb  112 KB
+   bbox size: 9.44 x 14.60 x 8.98   min [-4.62, -0.10, -4.82]  max [4.81, 14.50, 4.16]
+   triangles: 2732   meshes: 2   nodes: 3   skins: 0   materials: 7
+   animations: none
+
+== prop_tower_stone.glb  200 KB
+   bbox size: 0.84 x 1.36 x 0.61   min [-0.44, -0.01, -0.23]  max [0.39, 1.34, 0.39]
+   triangles: 3216   meshes: 1   nodes: 2   skins: 0   materials: 5
+   animations: none
+
+== prop_tower_wood.glb  95 KB
+   bbox size: 0.71 x 1.64 x 0.68   min [-0.35, -0.00, -0.35]  max [0.36, 1.64, 0.33]
+   triangles: 1324   meshes: 1   nodes: 2   skins: 0   materials: 3
+   animations: none
+
+== prop_tree_a.glb  3328 KB
+   bbox size: 24.93 x 6.87 x 3.00   min [198.34, -0.01, -1.50]  max [223.27, 6.86, 1.50]
+   triangles: 32220   meshes: 5   nodes: 6   skins: 0   materials: 2
+   animations: none
+
+== prop_tree_b.glb  5 KB
+   bbox size: 308.41 x 509.09 x 323.74   min [-184.98, 0.00, -155.37]  max [123.43, 509.09, 168.37]
+   triangles: 157   meshes: 1   nodes: 1   skins: 0   materials: 1
+   animations: none
+
+== prop_tree_c.glb  2374 KB
+   bbox size: 4.06 x 9.43 x 4.24   min [-1.99, -0.24, -2.06]  max [2.08, 9.18, 2.18]
+   triangles: 3505   meshes: 1   nodes: 2   skins: 0   materials: 2
+   animations: none
+
+== prop_tree_dead.glb  2680 KB
+   bbox size: 29.75 x 7.13 x 5.03   min [12.30, -0.01, -2.87]  max [42.05, 7.13, 2.16]
+   triangles: 15464   meshes: 5   nodes: 6   skins: 0   materials: 1
+   animations: none
+
+== prop_volcano.glb  227 KB
+   bbox size: 2.00 x 0.86 x 1.61   min [-0.90, -0.31, -0.80]  max [1.10, 0.56, 0.81]
+   triangles: 522   meshes: 1   nodes: 1   skins: 0   materials: 1
+   animations: none
+
+== prop_volcano_big.glb  10 KB
+   bbox size: 201.17 x 145.34 x 225.59   min [-98.37, -0.00, -98.72]  max [102.80, 145.33, 126.86]
+   triangles: 414   meshes: 1   nodes: 1   skins: 0   materials: 1
+   animations: none
+
+== prop_wall_gate.glb  131 KB
+   bbox size: 1.98 x 0.74 x 0.33   min [-0.98, -0.01, -0.18]  max [1.00, 0.73, 0.15]
+   triangles: 1920   meshes: 1   nodes: 2   skins: 0   materials: 4
+   animations: none
+
+== prop_windmill.glb  321 KB
+   bbox size: 7.92 x 11.41 x 4.99   min [-3.95, -0.03, -2.59]  max [3.98, 11.38, 2.40]
+   triangles: 7827   meshes: 2   nodes: 2   skins: 0   materials: 7
+   animations: none
+
+== unit_goblin.glb  133 KB
+   bbox size: 1.39 x 1.33 x 0.40   min [-0.69, -0.90, -0.21]  max [0.69, 0.43, 0.19]
+   triangles: 1856   meshes: 4   nodes: 5   skins: 0   materials: 4
+   animations: none
+
+== unit_goblin_spear.glb  40 KB
+   bbox size: 0.74 x 0.78 x 0.62   min [-0.43, -0.39, -0.31]  max [0.31, 0.39, 0.31]
+   triangles: 336   meshes: 8   nodes: 8   skins: 0   materials: 5
+   animations: none
+
+== unit_horse.glb  1013 KB
+   bbox size: 3.49 x 12.82 x 14.65   min [-1.75, -0.00, -6.21]  max [1.75, 12.82, 8.43]
+   triangles: 1106   meshes: 1   nodes: 1   skins: 0   materials: 1
+   animations: none
+
+== unit_horse_white.glb  1083 KB
+   bbox size: 1.41 x 4.82 x 5.68   min [-0.70, -0.01, -2.22]  max [0.70, 4.81, 3.45]
+   triangles: 2182   meshes: 1   nodes: 68   skins: 1   materials: 7
+   animations: 26
+     - "Attack_Headbutt"  1.00 s  (28 channels)
+     - "Attack_Kick"  1.00 s  (36 channels)
+     - "Death"  1.00 s  (35 channels)
+     - "Eating"  6.00 s  (27 channels)
+     - "Gallop_Jump"  1.46 s  (45 channels)
+     - "Gallop"  0.58 s  (43 channels)
+     - "Idle_HitReact_Left"  0.67 s  (28 channels)
+     - "Idle_HitReact_Right"  0.67 s  (29 channels)
+     - "Jump_toIdle"  1.71 s  (45 channels)
+     - "Walk"  1.17 s  (39 channels)
+     - "Idle_Headlow"  3.33 s  (31 channels)
+     - "Idle_2"  3.33 s  (27 channels)
+     - "Idle"  3.33 s  (27 channels)
+     - "AnimalArmature|Attack_Headbutt"  1.00 s  (28 channels)
+     - "AnimalArmature|Attack_Kick"  1.00 s  (36 channels)
+     - "AnimalArmature|Death"  1.00 s  (35 channels)
+     - "AnimalArmature|Eating"  6.00 s  (27 channels)
+     - "AnimalArmature|Gallop"  0.58 s  (43 channels)
+     - "AnimalArmature|Gallop_Jump"  1.46 s  (45 channels)
+     - "AnimalArmature|Idle"  3.33 s  (27 channels)
+     - "AnimalArmature|Idle_2"  3.33 s  (27 channels)
+     - "AnimalArmature|Idle_Headlow"  3.33 s  (31 channels)
+     - "AnimalArmature|Idle_HitReact_Left"  0.67 s  (28 channels)
+     - "AnimalArmature|Idle_HitReact_Right"  0.67 s  (29 channels)
+     - "AnimalArmature|Jump_toIdle"  1.71 s  (45 channels)
+     - "AnimalArmature|Walk"  1.17 s  (39 channels)
+
+== unit_king.glb  1957 KB
+   bbox size: 1.68 x 1.90 x 0.37   min [-0.84, -0.00, -0.08]  max [0.84, 1.90, 0.28]
+   triangles: 11100   meshes: 4   nodes: 85   skins: 4   materials: 9
+   animations: 24
+     - "CharacterArmature|Death"  1.04 s  (30 channels)
+     - "CharacterArmature|Gun_Shoot"  0.58 s  (34 channels)
+     - "CharacterArmature|HitRecieve"  0.54 s  (18 channels)
+     - "CharacterArmature|HitRecieve_2"  0.54 s  (19 channels)
+     - "CharacterArmature|Idle"  1.67 s  (21 channels)
+     - "CharacterArmature|Idle_Gun"  1.67 s  (35 channels)
+     - "CharacterArmature|Idle_Gun_Pointing"  1.67 s  (35 channels)
+     - "CharacterArmature|Idle_Gun_Shoot"  0.67 s  (38 channels)
+     - "CharacterArmature|Idle_Neutral"  1.67 s  (29 channels)
+     - "CharacterArmature|Idle_Sword"  1.67 s  (34 channels)
+     - "CharacterArmature|Interact"  1.25 s  (23 channels)
+     - "CharacterArmature|Kick_Left"  0.92 s  (54 channels)
+     - "CharacterArmature|Kick_Right"  0.92 s  (56 channels)
+     - "CharacterArmature|Punch_Left"  0.83 s  (55 channels)
+     - "CharacterArmature|Punch_Right"  0.83 s  (56 channels)
+     - "CharacterArmature|Roll"  1.33 s  (58 channels)
+     - "CharacterArmature|Run"  0.79 s  (54 channels)
+     - "CharacterArmature|Run_Back"  0.83 s  (54 channels)
+     - "CharacterArmature|Run_Left"  0.79 s  (55 channels)
+     - "CharacterArmature|Run_Right"  0.79 s  (56 channels)
+     - "CharacterArmature|Run_Shoot"  0.83 s  (54 channels)
+     - "CharacterArmature|Sword_Slash"  1.00 s  (37 channels)
+     - "CharacterArmature|Walk"  1.33 s  (37 channels)
+     - "CharacterArmature|Wave"  1.67 s  (23 channels)
+
+== unit_knight.glb  133 KB
+   bbox size: 6.09 x 14.20 x 9.51   min [-2.88, -0.00, -1.77]  max [3.22, 14.20, 7.74]
+   triangles: 810   meshes: 3   nodes: 44   skins: 3   materials: 13
+   animations: 1
+     - "Armature|ArmatureAction"  1.67 s  (11 channels)
+
+== unit_knight_plate.glb  305 KB
+   bbox size: 4.91 x 4.73 x 1.02   min [25.27, -3.43, -7.93]  max [30.18, 1.30, -6.91]
+   triangles: 2074   meshes: 1   nodes: 43   skins: 1   materials: 1
+   animations: none
+
+== unit_ogre.glb  56 KB
+   bbox size: 3.29 x 3.49 x 1.27   min [-1.65, -2.34, -0.77]  max [1.65, 1.16, 0.49]
+   triangles: 1740   meshes: 4   nodes: 5   skins: 0   materials: 4
+   animations: none
+
+== unit_warg.glb  89 KB
+   bbox size: 1.57 x 1.58 x 1.53   min [-0.69, -0.55, -0.64]  max [0.88, 1.03, 0.89]
+   triangles: 674   meshes: 14   nodes: 14   skins: 0   materials: 4
+   animations: none
+
+# total size: 25.09 MB

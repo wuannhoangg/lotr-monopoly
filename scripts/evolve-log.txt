@@ -1,0 +1,126 @@
+# evolve-ai seed=1 gens=5 mu=6 lambda=12 games=60 workers=9
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+gen  0 | best 0.367 | mu-mean 0.333 | sigma 0.120 | avg rounds 58 | stuck 0 | t=30s
+        best: invadeWin=0.469 armyShare=0.250 monopolyMult=1.754 reserve=458.325 buyCashBuffer=150.000 tradePremium=1.400 ringAmbition=0.074 spellEagerness=1.000
+gen  1 | best 0.383 | mu-mean 0.353 | sigma 0.098 | avg rounds 55 | stuck 0 | t=48s
+        best: invadeWin=0.584 armyShare=0.090 monopolyMult=2.053 reserve=326.206 buyCashBuffer=195.469 tradePremium=1.400 ringAmbition=0.000 spellEagerness=0.600
+gen  2 | best 0.383 | mu-mean 0.361 | sigma 0.075 | avg rounds 55 | stuck 0 | t=64s
+        best: invadeWin=0.584 armyShare=0.090 monopolyMult=2.053 reserve=326.206 buyCashBuffer=195.469 tradePremium=1.400 ringAmbition=0.000 spellEagerness=0.600
+gen  3 | best 0.417 | mu-mean 0.378 | sigma 0.052 | avg rounds 56 | stuck 0 | t=82s
+        best: invadeWin=0.600 armyShare=0.017 monopolyMult=2.392 reserve=415.045 buyCashBuffer=178.413 tradePremium=1.400 ringAmbition=0.373 spellEagerness=0.600
+gen  4 | best 0.417 | mu-mean 0.386 | sigma 0.030 | avg rounds 56 | stuck 0 | t=107s
+        best: invadeWin=0.600 armyShare=0.017 monopolyMult=2.392 reserve=415.045 buyCashBuffer=178.413 tradePremium=1.400 ringAmbition=0.373 spellEagerness=0.600
+# fitness curve (best per generation): 0.367 0.383 0.383 0.417 0.417
+# validation (200 fresh games, seat rotation):
+#   champion vs 3 default AIs: 39.0% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 25.5% (sanity, should be ~25%)
+# champion invadeWin=0.600 armyShare=0.017 monopolyMult=2.392 reserve=415.045 buyCashBuffer=178.413 tradePremium=1.400 ringAmbition=0.373 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 37.5%  stuck=0
+#   merchant Thương gia 41.5%  stuck=0
+#   mage     Pháp sư    27.0%  stuck=0
+#   turtle   Thủ thành  34.0%  stuck=0
+# evolve-ai seed=1 gens=0 mu=6 lambda=12 games=150 workers=9 (validate-only)
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+# fitness curve (best per generation): 
+# validation (400 fresh games, seat rotation):
+#   champion vs 3 default AIs: 23.8% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 24.3% (sanity, should be ~25%)
+# champion invadeWin=0.593 armyShare=0.216 monopolyMult=2.157 reserve=283.481 buyCashBuffer=185.807 tradePremium=1.500 ringAmbition=0.000 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 26.0%  stuck=0
+#   merchant Thương gia 32.0%  stuck=0
+#   mage     Pháp sư    21.5%  stuck=0
+#   turtle   Thủ thành  24.0%  stuck=0
+# --dry: aiWeights.ts not written
+# evolve-ai seed=1 gens=0 mu=6 lambda=12 games=150 workers=9 (validate-only)
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+# fitness curve (best per generation): 
+# validation (400 fresh games, seat rotation):
+#   champion vs 3 default AIs: 25.8% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 26.3% (sanity, should be ~25%)
+# champion invadeWin=0.593 armyShare=0.216 monopolyMult=2.157 reserve=283.481 buyCashBuffer=185.807 tradePremium=1.500 ringAmbition=0.000 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 28.0%  stuck=0
+#   merchant Thương gia 36.5%  stuck=0
+#   mage     Pháp sư    18.5%  stuck=0
+#   turtle   Thủ thành  27.5%  stuck=0
+# --dry: aiWeights.ts not written
+# evolve-ai seed=1 gens=0 mu=6 lambda=12 games=150 workers=9 (validate-only)
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+# fitness curve (best per generation): 
+# validation (400 fresh games, seat rotation):
+#   champion vs 3 default AIs: 25.8% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 26.3% (sanity, should be ~25%)
+# champion invadeWin=0.593 armyShare=0.216 monopolyMult=2.157 reserve=283.481 buyCashBuffer=185.807 tradePremium=1.500 ringAmbition=0.000 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 28.0%  stuck=0
+#   merchant Thương gia 36.5%  stuck=0
+#   mage     Pháp sư    18.5%  stuck=0
+#   turtle   Thủ thành  27.5%  stuck=0
+# --dry: aiWeights.ts not written
+# evolve-ai seed=1 gens=0 mu=6 lambda=12 games=150 workers=9 (validate-only)
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+# fitness curve (best per generation): 
+# validation (400 fresh games, seat rotation):
+#   champion vs 3 default AIs: 25.8% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 26.3% (sanity, should be ~25%)
+# champion invadeWin=0.593 armyShare=0.216 monopolyMult=2.157 reserve=283.481 buyCashBuffer=185.807 tradePremium=1.500 ringAmbition=0.000 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 28.0%  stuck=0
+#   merchant Thương gia 34.5%  stuck=0
+#   mage     Pháp sư    18.5%  stuck=0
+#   turtle   Thủ thành  27.5%  stuck=0
+# --dry: aiWeights.ts not written
+# evolve-ai seed=1 gens=0 mu=6 lambda=12 games=150 workers=9 (validate-only)
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+# fitness curve (best per generation): 
+# validation (400 fresh games, seat rotation):
+#   champion vs 3 default AIs: 25.8% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 26.3% (sanity, should be ~25%)
+# champion invadeWin=0.593 armyShare=0.216 monopolyMult=2.157 reserve=283.481 buyCashBuffer=185.807 tradePremium=1.500 ringAmbition=0.000 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 28.0%  stuck=0
+#   merchant Thương gia 38.5%  stuck=0
+#   mage     Pháp sư    18.5%  stuck=0
+#   turtle   Thủ thành  27.5%  stuck=0
+# --dry: aiWeights.ts not written
+# evolve-ai seed=1 gens=0 mu=6 lambda=12 games=150 workers=9 (validate-only)
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+# fitness curve (best per generation): 
+# validation (400 fresh games, seat rotation):
+#   champion vs 3 default AIs: 25.8% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 26.3% (sanity, should be ~25%)
+# champion invadeWin=0.593 armyShare=0.216 monopolyMult=2.157 reserve=283.481 buyCashBuffer=185.807 tradePremium=1.500 ringAmbition=0.000 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 28.0%  stuck=0
+#   merchant Thương gia 34.0%  stuck=0
+#   mage     Pháp sư    18.5%  stuck=0
+#   turtle   Thủ thành  27.5%  stuck=0
+# --dry: aiWeights.ts not written
+# evolve-ai seed=1 gens=0 mu=6 lambda=12 games=150 workers=9 (validate-only)
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+# fitness curve (best per generation): 
+# validation (400 fresh games, seat rotation):
+#   champion vs 3 default AIs: 25.8% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 26.3% (sanity, should be ~25%)
+# champion invadeWin=0.593 armyShare=0.216 monopolyMult=2.157 reserve=283.481 buyCashBuffer=185.807 tradePremium=1.500 ringAmbition=0.000 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 28.0%  stuck=0
+#   merchant Thương gia 41.0%  stuck=0
+#   mage     Pháp sư    18.5%  stuck=0
+#   turtle   Thủ thành  27.5%  stuck=0
+# --dry: aiWeights.ts not written
+# evolve-ai seed=1 gens=0 mu=6 lambda=12 games=150 workers=9 (validate-only)
+# fitness = win rate in seat rotation vs the fixed default pool; 25% = equal to the baseline
+# fitness curve (best per generation): 
+# validation (400 fresh games, seat rotation):
+#   champion vs 3 default AIs: 25.8% (equal = 25%)  stuck=0
+#   default  vs 3 default AIs: 26.3% (sanity, should be ~25%)
+# champion invadeWin=0.593 armyShare=0.216 monopolyMult=2.157 reserve=283.481 buyCashBuffer=185.807 tradePremium=1.500 ringAmbition=0.000 spellEagerness=0.600
+# per personality, 200 games each, seat rotation vs 3 default AIs (target 18-33%):
+#   warrior  Chiến binh 28.0%  stuck=0
+#   merchant Thương gia 29.0%  stuck=0
+#   mage     Pháp sư    18.5%  stuck=0
+#   turtle   Thủ thành  27.5%  stuck=0
+# --dry: aiWeights.ts not written
