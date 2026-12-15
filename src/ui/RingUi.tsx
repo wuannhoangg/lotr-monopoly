@@ -20,7 +20,9 @@ export function RingBanners() {
           <RingIcon size={16} /> {S.war.hud.questBanner(q.roundsLeft, bearer.name)}
         </div>
       )}
-      <div className="wu-banner nazgul">🦇 {S.war.hud.nazgulBanner(tileAt(game.nazgul.tile).name)}</div>
+      {game.nazgul.active && (
+        <div className="wu-banner nazgul">🦇 {S.war.hud.nazgulBanner(tileAt(game.nazgul.tile).name)}</div>
+      )}
     </div>
   );
 }

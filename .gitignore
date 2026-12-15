@@ -6,3 +6,4 @@ dist
 _candidates/
 _tools/
 .claude/
+context/
