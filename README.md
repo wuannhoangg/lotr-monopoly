@@ -71,17 +71,20 @@ Chuột và màn hình cảm ứng:
 - **Biên niên sử** ghi lại nhật ký ván đấu. Có nút A− và A+ để chỉnh cỡ chữ.
 - Báo cáo trận đánh hiện sau cảnh giao tranh. Có thể bấm **Bỏ qua** để rút ngắn.
 
-## Chơi nhiều người (thử nghiệm)
+## Chơi nhiều người
 
-Chế độ nhiều người chạy trực tiếp giữa các trình duyệt, không có máy chủ game riêng của dự án:
+Chế độ nhiều người chạy trực tiếp giữa các trình duyệt, không có máy chủ game riêng của dự án. Chủ phòng giữ trạng thái ván và quyết định mọi hành động (host làm trọng tài); người chơi khác gửi hành động qua kết nối trực tiếp.
 
 - Chọn **Tạo phòng** để làm chủ phòng. Phòng có mã 5 ký tự (hiển thị dạng `K7Q-X2`) và có thể chia sẻ bằng liên kết mời `#join=MÃ`.
-- Người khác chọn **Tham gia phòng** rồi nhập mã, hoặc mở liên kết mời.
+- Người khác chọn **Tham gia phòng** rồi nhập mã, hoặc mở liên kết mời. Vào phòng có nút Hủy và Thử lại, tối đa 12 giây.
 - Sảnh có 4 chỗ. Chỗ trống có thể để cho AI. Chủ phòng bắt đầu ván khi có ít nhất 2 người và mọi người thật đã sẵn sàng.
-- Kết nối dùng WebRTC (Trystero, chiến lược Nostr). Các relay Nostr công cộng chỉ dùng để trao đổi thông tin kết nối ban đầu, không giữ dữ liệu ván.
-- Không có máy chủ TURN mặc định, nên mạng có NAT chặt hoặc tường lửa nghiêm ngặt có thể không kết nối được. Dự án có tùy chọn TURN qua biến môi trường lúc build (xem `.github/workflows/deploy.yml`), nhưng biến này được đưa vào mã JavaScript công khai.
-- Trạng thái: đã có kiểm thử mô phỏng mạng trong bộ nhớ (`scripts/net-loopback.ts`), chưa kiểm thử đầy đủ với hai trình duyệt trên mạng thật. Xem [DESIGN-MULTIPLAYER.md](DESIGN-MULTIPLAYER.md) để biết thiết kế và các rủi ro còn lại.
-- Ván nhiều người không được lưu tự động. Nếu chủ phòng rời đi, phòng đóng.
+- **Chat chữ** trong sảnh và trong ván (tối đa 300 ký tự, có câu nhắn nhanh, lịch sử 100 tin được giữ khi tải lại trang).
+- **Voice chat** là tùy chọn: bấm "Vào voice" mới xin quyền micro. Gọi trực tiếp giữa người chơi (WebRTC), tối đa 4 người; có tắt mic, tắt nghe, âm lượng từng người, giữ phím V để nói và đèn báo người đang nói. Người không có micro vẫn nghe được ("Chỉ nghe"). Địa chỉ IP của bạn có thể bị người trong phòng thấy.
+- Kết nối: WebRTC qua thư viện PeerJS. Dịch vụ môi giới công cộng `0.peerjs.com` chỉ giúp hai trình duyệt tìm thấy nhau; dữ liệu ván và voice đi trực tiếp giữa các máy. Có thể chuyển sang Trystero (Nostr) bằng `?net=trystero`, khi đó voice không dùng được.
+- Tải lại trang: chủ phòng tải lại sẽ khôi phục đúng phòng và ván; khách tải lại sẽ vào lại đúng ghế. Khách mất kết nối quá khoảng 40 giây thì ghế chuyển cho AI. Chủ phòng đóng tab thì phòng đóng.
+- Không có máy chủ TURN mặc định, nên mạng có NAT chặt hoặc tường lửa nghiêm ngặt có thể không kết nối được (cả game lẫn voice). Có tùy chọn TURN qua biến môi trường lúc build (xem `.github/workflows/deploy.yml`), nhưng các biến này được đưa vào mã JavaScript công khai.
+- Trạng thái: đã kiểm thử bằng 3 trình duyệt Chrome trên cùng một máy (tạo phòng, nhập mã, liên kết mời, chơi nhiều lượt, tải lại, rớt mạng, chat, voice). Chưa kiểm thử qua hai mạng khác nhau thật. Xem [DESIGN-MULTIPLAYER.md](DESIGN-MULTIPLAYER.md) và [src/net/API.md](src/net/API.md).
+- Ván nhiều người không được lưu tự động qua các lần mở trình duyệt mới.
 
 ## Lưu và tiếp tục
 
@@ -108,7 +111,7 @@ src/
   components/  Thành phần React Three Fiber: Scene, Board, Tile, Piece, Dice, City...
   assets/      Nạp mô hình .glb từ public/models/
   fx/          Hiệu ứng, đạo diễn cảnh, tốc độ hoạt cảnh (speed.ts) và âm thanh (sound.ts)
-  net/         Chơi nhiều người: phòng, giao thức, host/client, transport Trystero (xem src/net/API.md)
+  net/         Chơi nhiều người: phòng, giao thức, host/client, transport PeerJS/Trystero, chat, voice (xem src/net/API.md)
   ui/          Giao diện HUD, bảng Thành trì, Anh hùng, Thiết lập, Biên niên sử, menu (ui/menu/)
   store.ts     Trạng thái ván đấu (zustand), nối engine với giao diện và AI
 public/
@@ -121,7 +124,7 @@ scripts/       Kiểm thử, mô phỏng và công cụ chạy headless
 
 `npm run build` cũng kiểm tra kiểu TypeScript cho cả `src/` và `scripts/`.
 
-- `npm test`: chạy lần lượt các kiểm thử `war-test`, `magic-test`, `buff-test`, `edge-test`, `spells-test`, `tax-test`, `nazgul-test` và `ai-legal-test`. Lệnh dừng ở kiểm thử đầu tiên bị lỗi.
+- `npm test`: chạy lần lượt các kiểm thử `war-test`, `magic-test`, `buff-test`, `edge-test`, `spells-test`, `tax-test`, `nazgul-test`, `ai-legal-test` và `voice-roster-test`. Lệnh dừng ở kiểm thử đầu tiên bị lỗi.
 - `npm run fuzz` (hoặc `npx tsx scripts/fuzz.ts [số ván=300] [seed gốc=1000]`): chạy 300 ván với hành động ngẫu nhiên (cả hành động sai luật, engine phải bỏ qua), kiểm tra bất biến sau mỗi hành động và kiểm tra khôi phục từ JSON giữa ván.
 - `npm run simulate -- <seed> <số ván> [độ khó]` (ví dụ `npm run simulate -- 1 100`): 4 AI chơi headless, kiểm tra bất biến sau mỗi hành động (tiền không âm trừ khi đang phá sản, không vượt sức chứa, số lượng không âm) và in thống kê. Độ khó từ 0 đến 2, mặc định 1.
 - `npx tsx scripts/war-test.ts`, `magic-test.ts`, `buff-test.ts`, `edge-test.ts`, `spells-test.ts`, `tax-test.ts`, `nazgul-test.ts`, `ai-legal-test.ts`: chạy riêng từng kiểm thử (cùng nội dung như `npm test`).

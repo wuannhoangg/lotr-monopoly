@@ -228,7 +228,10 @@ export function JoinRoom() {
       {busy && (
         <div className="loading-row" role="status">
           <span className="spinner" aria-hidden="true" />
-          Đang tìm phòng, tối đa vài giây…
+          <span>Đang vào phòng… (tối đa 12 giây)</span>
+          <button type="button" onClick={() => useLobby.getState().cancelJoin()}>
+            Hủy
+          </button>
         </div>
       )}
 
@@ -243,7 +246,7 @@ export function JoinRoom() {
           Xóa
         </button>
         <button type="button" className="primary" disabled={busy || !isValidRoomCode(code)} onClick={() => submit(code)}>
-          Vào sảnh
+          {lobbyMsg ? "Thử lại" : "Vào sảnh"}
         </button>
       </div>
     </div>

@@ -12,12 +12,12 @@ import { LoopbackNetwork, type LoopbackRoom } from "../src/net/transports/loopba
 import type { Transport } from "../src/net/transport";
 import { NetHost, safeAiStep } from "../src/net/host";
 import { NetClient } from "../src/net/client";
-import type { GameSink, NetTiming } from "../src/net/session";
+import type { GameSink, HostSnapshot, NetTiming } from "../src/net/session";
 import { generateRoomCode, isValidRoomCode, normalizeRoomCode, forbiddenRoomCodeChars, parseJoinHash } from "../src/net/code";
-import { parseClientMsg, parseHostMsg, isActionShape } from "../src/net/protocol";
+import { parseClientMsg, parseHostMsg, isActionShape, cleanChatText, type ChatMessage } from "../src/net/protocol";
 import { redactState } from "../src/net/redact";
 import { NET_TEXT } from "../src/net/text";
-import type { LobbyView } from "../src/net/lobbyTypes";
+import type { ChatEvent, LobbyView } from "../src/net/lobbyTypes";
 
 // ------------------------------------------------------------------ harness
 
@@ -57,6 +57,15 @@ async function waitFor(cond: () => boolean, ms: number, what: string): Promise<v
   }
 }
 
+/** One sessionStorage for the whole process. Each simulated tab has its own in a browser, so table() clears it before each join. */
+const tabStorage = new Map<string, string>();
+const tabStorageShim = {
+  getItem: (k: string) => tabStorage.get(k) ?? null,
+  setItem: (k: string, v: string) => void tabStorage.set(k, v),
+  removeItem: (k: string) => void tabStorage.delete(k),
+};
+(globalThis as unknown as { sessionStorage: unknown }).sessionStorage = tabStorageShim;
+
 const FAST: Partial<NetTiming> = {
   graceMs: 300,
   aiDelayMs: 1,
@@ -84,6 +93,11 @@ class Peer {
   history: GameState[] = [];
   /** When set, this tab plays its own turns from its redacted view */
   rng: Rng | null = null;
+  /** The chat this tab shows (what lobbyStore keeps): a history replaces it, a line is appended */
+  chat: ChatMessage[] = [];
+  readonly onChat = (ev: ChatEvent) => {
+    this.chat = ev.type === "history" ? ev.msgs : [...this.chat, ev.msg];
+  };
   sent = 0;
   refused = 0;
   afterRefusal = false;
@@ -169,6 +183,8 @@ function recordingTransport(net: LoopbackNetwork, peer: Peer): Transport {
 
 /** A host and n clients on one loopback network. Clients are seated in join order (host = seat 0). */
 async function table(n: number, seed: number, timing: Partial<NetTiming> = {}) {
+  // an earlier test may have replaced sessionStorage (the reload test does): every table starts with this tab storage
+  (globalThis as unknown as { sessionStorage: unknown }).sessionStorage = tabStorageShim;
   const net = new LoopbackNetwork();
   const code = generateRoomCode(mulberry32(seed));
   const hostPeer = new Peer("host", 0);
@@ -180,10 +196,12 @@ async function table(n: number, seed: number, timing: Partial<NetTiming> = {}) {
     rng: mulberry32(seed + 1),
     timing: { ...FAST, ...timing },
     code,
+    onChat: hostPeer.onChat,
   });
   const peers: Peer[] = [hostPeer];
   for (let i = 1; i <= n; i++) {
     const p = new Peer(`client${i}`, i);
+    tabStorage.clear(); // a new tab has no saved seat of another tab
     p.client = await NetClient.open({
       view: p.viewFn,
       sink: p.sink,
@@ -191,6 +209,7 @@ async function table(n: number, seed: number, timing: Partial<NetTiming> = {}) {
       code,
       name: `Bạn ${i}`,
       timing: { ...FAST, ...timing },
+      onChat: p.onChat,
     });
     peers.push(p);
   }
@@ -392,6 +411,7 @@ await check("lobby: full table refuses a fifth player; leave frees the seat; kic
   const { peers, net, code } = await table(3, 21);
   const [h, , , c3] = peers;
   const late = new Peer("late", 4);
+  tabStorage.clear(); // a new tab: no saved seat
   let lateErr = "";
   await NetClient.open({ view: late.viewFn, sink: late.sink, transport: recordingTransport(net, late), code, name: "Muộn", timing: FAST }).catch(
     (e: Error) => (lateErr = e.message),
@@ -483,16 +503,7 @@ await check("grace: a dropped human keeps the seat, then an AI takes over and pl
 });
 
 await check("grace: rejoining inside the grace period gets the seat back", async () => {
-  // fake per-tab sessionStorage, so the rejoin token survives within this process
-  const kv = new Map<string, string>();
-  (globalThis as unknown as { sessionStorage: unknown }).sessionStorage = {
-    getItem: (k: string) => kv.get(k) ?? null,
-    setItem: (k: string, v: string) => void kv.set(k, v),
-    removeItem: (k: string) => void kv.delete(k),
-  };
-  // sessionStorage is per tab in a browser; here all tabs share one process, so only the last welcome's token
-  // is kept (client 2's, since it joins last). Clear it between tables.
-  kv.clear();
+  // the rejoin token of client 2 (the last tab that joined) is the one left in tabStorage
   const { peers, net, code } = await table(2, 41, { graceMs: 3000 });
   const [h, , c2] = peers;
   h.host!.setSeat(3, { kind: "ai" });
@@ -518,6 +529,290 @@ await check("grace: rejoining inside the grace period gets the seat back", async
   await waitFor(() => again.game !== null, 1000, "state after rejoin");
   assert.equal(again.game!.players[2].isAI, false, "the rejoined player is still human");
   await h.host!.close();
+});
+
+// ------------------------------------------------------------------ 5. one-sided connections and reload recovery
+
+/** A transport whose room drops everything it sends: the guest-to-host direction is dead (the host never hears hello). */
+function mutedSendTransport(net: LoopbackNetwork): Transport {
+  return {
+    name: "loopback-muted",
+    async join(roomId: string) {
+      const room = net.join(roomId);
+      room.send = () => {};
+      return room;
+    },
+  };
+}
+
+await check("phantom lobby: a guest whose hello never reaches the host is never shown a lobby", async () => {
+  const net = new LoopbackNetwork();
+  const code = generateRoomCode(mulberry32(51));
+  const hostPeer = new Peer("host", 0);
+  hostPeer.host = await NetHost.open({
+    view: hostPeer.viewFn,
+    sink: hostPeer.sink,
+    transport: recordingTransport(net, hostPeer),
+    name: "Chủ",
+    rng: mulberry32(52),
+    timing: FAST,
+    code,
+  });
+  const ghost = new Peer("ghost", 1);
+  const statuses: string[] = [];
+  const viewFn = (patch: Partial<LobbyView>) => {
+    if (patch.status) statuses.push(patch.status);
+    ghost.viewFn(patch);
+  };
+  await assert.rejects(
+    NetClient.open({ view: viewFn, sink: ghost.sink, transport: mutedSendTransport(net), code, name: "Ma", timing: FAST }),
+    /Không vào được phòng|Không tìm thấy phòng/,
+  );
+  assert.ok(!statuses.includes("lobby") && !statuses.includes("playing"), `phantom status seen: ${statuses.join(",")}`);
+  assert.equal(hostPeer.view.seats?.[1]?.kind ?? "open", "open", "the host must not seat a guest it never heard from");
+  await hostPeer.host!.close();
+});
+
+await check("host reload: the saved room (lobby and game) comes back under its code and the guest reclaims its seat", async () => {
+  // one guest only: all tabs share this process's sessionStorage, so the rejoin token is kept for one client
+  const kv = new Map<string, string>();
+  (globalThis as unknown as { sessionStorage: unknown }).sessionStorage = {
+    getItem: (k: string) => kv.get(k) ?? null,
+    setItem: (k: string, v: string) => void kv.set(k, v),
+    removeItem: (k: string) => void kv.delete(k),
+  };
+  const net = new LoopbackNetwork();
+  const code = generateRoomCode(mulberry32(61));
+  let saved: HostSnapshot | null = null;
+  const hostPeer = new Peer("host", 0);
+  hostPeer.host = await NetHost.open({
+    view: hostPeer.viewFn,
+    sink: hostPeer.sink,
+    transport: recordingTransport(net, hostPeer),
+    name: "Chủ",
+    rng: mulberry32(62),
+    timing: FAST,
+    code,
+    persist: (s) => {
+      saved = s;
+    },
+  });
+  const guest = new Peer("guest", 1);
+  // the guest waits for the restored host a little longer than the default test timing
+  guest.client = await NetClient.open({
+    view: guest.viewFn,
+    sink: guest.sink,
+    transport: recordingTransport(net, guest),
+    code,
+    name: "Bạn",
+    timing: { ...FAST, hostBackMs: 5000 },
+  });
+  guest.client!.setSeat({ ready: true });
+  await sleep(10);
+  assert.equal(hostPeer.host!.start(), null);
+  await waitFor(() => guest.game !== null, 1000, "game on the guest");
+  const snap = saved as HostSnapshot | null;
+  assert.ok(snap && snap.started && snap.game, "the host saved its started game");
+  const seatToken = snap.seats[1].token;
+  assert.ok(seatToken, "the saved guest seat carries its token");
+
+  // the host page reloads: its room vanishes with no roomClosed message
+  hostPeer.room!.drop();
+  await sleep(20);
+  const restored = new Peer("host2", 0);
+  restored.host = await NetHost.open({
+    view: restored.viewFn,
+    sink: restored.sink,
+    transport: recordingTransport(net, restored),
+    name: "ignored",
+    rng: mulberry32(63),
+    timing: FAST,
+    code,
+    restore: snap,
+  });
+  assert.equal(restored.view.status, "playing", "the restored host is in the game again");
+  await waitFor(() => restored.view.seats?.[1]?.connected === true, 2000, "guest reclaims its seat");
+  await waitFor(() => guest.game !== null && guest.game.turnNumber === snap.game!.turnNumber, 2000, "guest sees the restored game");
+  assert.equal(guest.view.status, "playing", "the guest is not closed by the host's reload");
+  await restored.host!.close();
+});
+
+// ------------------------------------------------------------------ 6. chat
+
+/** Chat lines of one kind, as text (system lines such as "X đã vào phòng." are checked separately) */
+const chatTexts = (p: Peer) => p.chat.filter((m) => m.kind === "chat").map((m) => m.text);
+
+await check("chat: wire guards and cleaning", () => {
+  assert.equal(parseClientMsg(JSON.stringify({ v: 1, t: "chat", text: 5 })), null);
+  assert.equal(parseClientMsg(JSON.stringify({ v: 1, t: "chat", text: "x".repeat(2001) })), null, "raw text cap");
+  assert.ok(parseClientMsg(JSON.stringify({ v: 1, t: "chat", text: "xin chào" })));
+  const good = { id: 3, seat: 1, name: "A", text: "b", ts: 5, kind: "chat" };
+  assert.ok(parseHostMsg(JSON.stringify({ v: 1, t: "chatMsg", msg: good })));
+  assert.equal(parseHostMsg(JSON.stringify({ v: 1, t: "chatMsg", msg: { ...good, seat: 9 } })), null, "seat out of range");
+  assert.equal(parseHostMsg(JSON.stringify({ v: 1, t: "chatMsg", msg: { ...good, kind: "shout" } })), null, "unknown kind");
+  const hist = parseHostMsg(JSON.stringify({ v: 1, t: "chatHistory", msgs: [good, { bad: 1 }] }));
+  assert.ok(hist && hist.t === "chatHistory" && hist.msgs.length === 1, "bad lines dropped from a history");
+  assert.deepEqual(cleanChatText("   \t  "), { ok: false, reason: "empty" });
+  assert.deepEqual(cleanChatText("x".repeat(301)), { ok: false, reason: "tooLong" });
+  assert.deepEqual(cleanChatText("a\u0000b\u007fc‮d​  e\n\nf"), { ok: true, text: "abcd e f" });
+  assert.deepEqual(cleanChatText("y".repeat(300)), { ok: true, text: "y".repeat(300) });
+});
+
+await check("chat: lines reach every tab both ways, the sender gets its own line back", async () => {
+  const { peers } = await table(2, 71);
+  const [h, c1, c2] = peers;
+  h.host!.sendChat("Xin chào từ chủ");
+  await sleep(20);
+  c1.client!.sendChat("Chào từ Bạn 1");
+  await sleep(750);
+  c2.client!.sendChat("  Bạn   2​ nói\tnhỏ  ");
+  await waitFor(() => chatTexts(h).length === 3 && chatTexts(c1).length === 3 && chatTexts(c2).length === 3, 2000, "three lines everywhere");
+  const want = ["Xin chào từ chủ", "Chào từ Bạn 1", "Bạn 2 nói nhỏ"];
+  for (const p of [h, c1, c2]) assert.deepEqual(chatTexts(p), want, `${p.label} chat`);
+  assert.equal(c1.chat.find((m) => m.text === "Chào từ Bạn 1")?.seat, 1, "seat of the sender");
+  assert.equal(c1.chat.find((m) => m.text === "Chào từ Bạn 1")?.name, "Bạn 1", "name of the sender");
+  // joins are system lines in the same history
+  assert.ok(h.chat.some((m) => m.kind === "system" && m.text === "Bạn 2 đã vào phòng."), "join line");
+  await h.host!.close();
+});
+
+await check("chat: validation (empty ignored, too long refused privately, rate limit by time and per minute)", async () => {
+  const realNow = Date.now;
+  let skew = 0;
+  Date.now = () => realNow() + skew;
+  try {
+    const { peers } = await table(1, 73);
+    const [h, c1] = peers;
+    const before = h.chat.length;
+    c1.client!.sendChat("   \t  ");
+    await sleep(20);
+    assert.equal(h.chat.length, before, "an empty line is ignored (no line, no notice)");
+    c1.client!.sendChat("x".repeat(301));
+    await waitFor(() => c1.chat.some((m) => m.text === NET_TEXT.chatTooLong), 1000, "too-long notice");
+    assert.ok(!h.chat.some((m) => m.text === NET_TEXT.chatTooLong), "the notice is private to the sender");
+    c1.client!.sendChat("a\u0000b\u007fc‮d​  e\n\nf");
+    await sleep(750);
+    c1.client!.sendChat("y".repeat(300));
+    await waitFor(() => chatTexts(h).length === 2, 1000, "two accepted lines");
+    assert.deepEqual(chatTexts(h), ["abcd e f", "y".repeat(300)], "cleaned text, 300 characters allowed");
+
+    // 1 line per 700 ms: the second line at once is refused
+    skew += 1000;
+    c1.client!.sendChat("nhanh 1");
+    c1.client!.sendChat("nhanh 2");
+    await waitFor(() => c1.chat.some((m) => m.text === NET_TEXT.chatRateLimited), 1000, "rate notice");
+    await sleep(20);
+    assert.ok(!chatTexts(h).includes("nhanh 2"), "the refused line never reaches the room");
+    assert.ok(chatTexts(h).includes("nhanh 1"));
+
+    // 20 per minute: 20 lines 800 ms apart fill the minute; the 21st is refused, a minute later it is fine
+    skew += 61_000;
+    for (let k = 0; k < 20; k++) {
+      skew += 800;
+      c1.client!.sendChat(`tin ${k}`);
+      await sleep(15);
+    }
+    await waitFor(() => chatTexts(h).length === 3 + 20, 2000, "20 lines in the minute");
+    skew += 800;
+    c1.client!.sendChat("tin thừa");
+    await sleep(30);
+    assert.ok(!chatTexts(h).includes("tin thừa"), "the 21st line in a minute is refused");
+    skew += 61_000;
+    c1.client!.sendChat("sau một phút");
+    await waitFor(() => chatTexts(h).includes("sau một phút"), 1000, "line after a minute");
+    await h.host!.close();
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+await check("chat: a guest that reclaims its seat gets the history, including lines sent while it was away", async () => {
+  const { peers, net, code } = await table(2, 77, { graceMs: 3000 });
+  const [h, c1, c2] = peers;
+  c1.client!.sendChat("trước khi rớt");
+  await waitFor(() => c2.chat.some((m) => m.text === "trước khi rớt"), 1000, "line delivered before the drop");
+  c2.room!.drop();
+  await waitFor(() => h.view.seats?.[2]?.connected === false, 500, "seat disconnected");
+  await sleep(800);
+  h.host!.sendChat("lúc bạn 2 đi vắng");
+  await sleep(20);
+
+  const again = new Peer("client2-again", 2);
+  again.client = await NetClient.open({
+    view: again.viewFn,
+    sink: again.sink,
+    transport: recordingTransport(net, again),
+    code,
+    name: "Bạn 2",
+    timing: { ...FAST, graceMs: 3000, joinTimeoutMs: 1500 },
+    onChat: again.onChat,
+  });
+  await waitFor(() => again.chat.some((m) => m.text === "lúc bạn 2 đi vắng"), 1000, "history after reclaim");
+  assert.deepEqual(
+    again.chat.map((m) => m.id),
+    h.chat.map((m) => m.id),
+    "the reclaiming guest has the same lines in the same order as the host",
+  );
+  assert.ok(again.chat.some((m) => m.text === "trước khi rớt"), "older line in the history");
+  await h.host!.close();
+});
+
+await check("chat: the host's chat survives a host reload (saved room)", async () => {
+  const net = new LoopbackNetwork();
+  const code = generateRoomCode(mulberry32(81));
+  let saved: HostSnapshot | null = null;
+  const hostPeer = new Peer("host", 0);
+  hostPeer.host = await NetHost.open({
+    view: hostPeer.viewFn,
+    sink: hostPeer.sink,
+    transport: recordingTransport(net, hostPeer),
+    name: "Chủ",
+    rng: mulberry32(82),
+    timing: FAST,
+    code,
+    persist: (s) => {
+      saved = s;
+    },
+    onChat: hostPeer.onChat,
+  });
+  const guest = new Peer("guest", 1);
+  guest.client = await NetClient.open({
+    view: guest.viewFn,
+    sink: guest.sink,
+    transport: recordingTransport(net, guest),
+    code,
+    name: "Bạn",
+    timing: { ...FAST, hostBackMs: 5000 },
+    onChat: guest.onChat,
+  });
+  hostPeer.host!.sendChat("dòng 1");
+  await sleep(20);
+  guest.client!.sendChat("dòng 2");
+  await waitFor(() => chatTexts(hostPeer).length === 2, 1000, "two lines before the reload");
+
+  const snap = saved as HostSnapshot | null;
+  assert.ok(snap && snap.chat && snap.chat.length >= 2, "the saved room holds the chat");
+  hostPeer.room!.drop();
+  await sleep(20);
+  const restored = new Peer("host2", 0);
+  restored.host = await NetHost.open({
+    view: restored.viewFn,
+    sink: restored.sink,
+    transport: recordingTransport(net, restored),
+    name: "ignored",
+    rng: mulberry32(83),
+    timing: FAST,
+    code,
+    restore: snap!,
+    onChat: restored.onChat,
+  });
+  assert.deepEqual(chatTexts(restored), ["dòng 1", "dòng 2"], "history after the restore");
+  assert.ok(restored.chat.some((m) => m.text === NET_TEXT.hostBack), "the host says it is back");
+  const lastId = Math.max(...restored.chat.map((m) => m.id));
+  restored.host!.sendChat("sau khi tải lại");
+  await waitFor(() => chatTexts(restored).includes("sau khi tải lại"), 1000, "new line after the restore");
+  assert.ok(restored.chat[restored.chat.length - 1].id > lastId, "ids keep counting after the restore");
+  await restored.host!.close();
 });
 
 // ------------------------------------------------------------------ report

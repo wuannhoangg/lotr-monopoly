@@ -1,6 +1,9 @@
 // Shared contracts for host.ts and client.ts: the game sink (how a net session drives the game store),
-// timing constants (injectable so tests run fast), and the per-tab rejoin token.
-import type { GameState, Action } from "../game/types";
+// timing constants (injectable so tests run fast), the per-tab rejoin token (guest) and the saved room (host).
+// Both live in sessionStorage: they belong to one tab and survive a reload of that tab, not a new tab or a restart.
+import type { GameState, Action, AiDifficulty, PersonalityId } from "../game/types";
+import type { ChatMessage, SeatKind } from "./protocol";
+import { isValidRoomCode } from "./code";
 
 /** What a network session needs from the game store. lobbyStore.ts binds it to the real store; tests use a fake. */
 export interface GameSink {
@@ -19,7 +22,7 @@ export interface GameSink {
 }
 
 export interface NetTiming {
-  /** How long a dropped human's seat is kept before an AI takes it over (design: 30 s) */
+  /** How long a dropped human's seat is kept (lobby and game) before it is freed (lobby) or an AI takes over (game) */
   graceMs: number;
   /** Delay before each AI step (the local game uses 700 ms) */
   aiDelayMs: number;
@@ -27,9 +30,9 @@ export interface NetTiming {
   fxWaitMs: number;
   /** Host ping interval; clients drop the room after 10 s without one */
   pingMs: number;
-  /** Client: how long to wait for the host to answer hello */
+  /** Client: how long the whole join (room, hello, welcome) may take */
   joinTimeoutMs: number;
-  /** Client: how long to wait for the host to come back after it dropped */
+  /** Client: how long to wait for the host after its connection dropped, before the room is closed */
   hostBackMs: number;
   /** Client: silence from the host (ms) that closes the room */
   hostSilentMs: number;
@@ -40,24 +43,43 @@ export const DEFAULT_TIMING: NetTiming = {
   aiDelayMs: 700,
   fxWaitMs: 250,
   pingMs: 3_000,
-  joinTimeoutMs: 40_000,
-  hostBackMs: 30_000,
+  joinTimeoutMs: 12_000,
+  // a host reload is recoverable (the saved room comes back under the same id); a closed tab is not.
+  // 15 s covers a reload with the 3 s-ping timeouts in between; a closed host is reported after about this long.
+  hostBackMs: 15_000,
   hostSilentMs: 10_000,
 };
 
-// ------------------------------------------------------------------ rejoin token (sessionStorage, per tab)
+// ------------------------------------------------------------------ guest: rejoin token (sessionStorage, per tab)
 
 const TOKEN_KEY = "middle-earth-monopoly:net-session-v1";
+const HOST_KEY = "middle-earth-monopoly:net-host-v1";
 
-export function loadRejoin(code: string): string | undefined {
+interface RejoinRecord {
+  code: string;
+  token: string;
+}
+
+function readRejoin(): RejoinRecord | undefined {
   try {
     const raw = globalThis.sessionStorage?.getItem(TOKEN_KEY);
     if (!raw) return undefined;
     const d = JSON.parse(raw) as { code?: unknown; token?: unknown };
-    return d.code === code && typeof d.token === "string" ? d.token : undefined;
+    return typeof d.code === "string" && typeof d.token === "string" ? { code: d.code, token: d.token } : undefined;
   } catch {
-    return undefined; // storage blocked: the rejoin simply does not happen
+    return undefined;
   }
+}
+
+export function loadRejoin(code: string): string | undefined {
+  const r = readRejoin();
+  return r && r.code === code ? r.token : undefined;
+}
+
+/** The saved guest room of this tab, whatever its code (for resuming after a reload). */
+export function loadAnyRejoin(): { code: string } | undefined {
+  const r = readRejoin();
+  return r && isValidRoomCode(r.code) ? { code: r.code } : undefined;
 }
 
 export function saveRejoin(code: string, token: string): void {
@@ -71,6 +93,74 @@ export function saveRejoin(code: string, token: string): void {
 export function clearRejoin(): void {
   try {
     globalThis.sessionStorage?.removeItem(TOKEN_KEY);
+  } catch {
+    // nothing to do
+  }
+}
+
+// ------------------------------------------------------------------ host: saved room (sessionStorage, per tab)
+
+/** One seat as the host keeps it. Tokens are secret: they are never sent to other peers. */
+export interface HostSnapshotSeat {
+  kind: SeatKind;
+  name: string;
+  race: number;
+  personality?: PersonalityId;
+  difficulty?: AiDifficulty;
+  ready: boolean;
+  token: string | null;
+}
+
+/** Everything a host needs to re-open its room after a reload (same code, same seats, same game). */
+export interface HostSnapshot {
+  v: 1;
+  code: string;
+  hostName: string;
+  difficulty: AiDifficulty;
+  seats: HostSnapshotSeat[];
+  started: boolean;
+  gameSeats: number[];
+  rev: number;
+  /** The engine state, when the game has started (the host has the full state; nothing is redacted here) */
+  game: GameState | null;
+  // --- chat --- (optional: snapshots saved before chat existed still load)
+  chat?: ChatMessage[];
+  chatSeq?: number;
+}
+
+export function saveHostSnapshot(snap: HostSnapshot): void {
+  try {
+    globalThis.sessionStorage?.setItem(HOST_KEY, JSON.stringify(snap));
+  } catch {
+    // quota or blocked storage: the room simply cannot be restored after a reload
+  }
+}
+
+/** The saved host room, or undefined when none or when the saved data does not check out. */
+export function loadHostSnapshot(): HostSnapshot | undefined {
+  try {
+    const raw = globalThis.sessionStorage?.getItem(HOST_KEY);
+    if (!raw) return undefined;
+    const d = JSON.parse(raw) as Partial<HostSnapshot>;
+    const ok =
+      d.v === 1 &&
+      typeof d.code === "string" &&
+      isValidRoomCode(d.code) &&
+      typeof d.hostName === "string" &&
+      Array.isArray(d.seats) &&
+      d.seats.length === 4 &&
+      Array.isArray(d.gameSeats) &&
+      typeof d.started === "boolean" &&
+      (!d.started || (typeof d.game === "object" && d.game !== null));
+    return ok ? (d as HostSnapshot) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function clearHostSnapshot(): void {
+  try {
+    globalThis.sessionStorage?.removeItem(HOST_KEY);
   } catch {
     // nothing to do
   }

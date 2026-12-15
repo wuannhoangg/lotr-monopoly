@@ -9,13 +9,14 @@ Trạng thái: BẢN ĐỀ XUẤT (2–4 người, không tài khoản, không b
 | Hạng mục | Quyết định |
 |---|---|
 | Mô hình | **Host-authoritative**: một trình duyệt (host) chạy engine và giữ RNG; client gửi Action, nhận trạng thái đã lọc. |
-| Chính | **Trystero** `trystero@0.27.0`, chiến lược mặc định `nostr`: WebRTC, tín hiệu qua relay Nostr công cộng, tên phòng = mã phòng. |
+| Chính | **PeerJS** `peerjs@1.5.5`: WebRTC data channel, tín hiệu qua broker công cộng `0.peerjs.com`, id host = `lotrmm1-` + mã. Mô hình sao, host ở giữa (xem mục 10b). |
+| Dự phòng | **Trystero** `trystero@0.27.0`, chiến lược `nostr`, chọn bằng `?net=trystero` hoặc `localStorage["mm.net"]`. Đã đo: có lúc vào phòng mất 20 đến 34 s khi tải trang lạnh. |
 | Dự phòng | **PeerJS** `peerjs@1.5.5`, peer id = mã phòng, broker `0.peerjs.com`. Cùng interface `Transport`, đổi bằng cấu hình. |
 | TURN | Không mặc định. Tùy chọn qua biến build-time (mục 12). |
 | Mã phòng | 5 ký tự, bảng 31 ký tự (bỏ 0, O, 1, I, L), 31^5 ≈ 2,86·10^7 mã. |
 | Lưu | Ván nhiều người KHÔNG autosave vào localStorage. Rời phòng là mất dữ liệu. |
 | Lượt | Chỉ peer của ghế đang có quyền mới gửi được Action. Host kiểm tra. |
-| Mất kết nối | Ghế rớt: giữ 30 s, sau đó chuyển sang AI. Host rớt: phòng đóng. |
+| Mất kết nối | Ghế rớt (sảnh hoặc ván): giữ 30 s. Ván: sau đó chuyển sang AI. Sảnh: sau đó ghế trống. Host tải lại trang: phòng được mở lại trong cùng tab (mục 10b). Host đóng hẳn: phòng đóng sau tối đa 15 s. |
 
 ---
 
@@ -46,7 +47,7 @@ Trạng thái: BẢN ĐỀ XUẤT (2–4 người, không tài khoản, không b
 
 ### Đề xuất
 - **Chính: Trystero + nostr.** Tên phòng là mã; không cần broker riêng; bảo trì tích cực; đổi sang `mqtt` cùng API nếu relay Nostr bị chặn.
-- **Dự phòng: PeerJS** (cùng interface `Transport`). Tín hiệu khác hẳn (broker PeerJS), nên khi relay Nostr hỏng vẫn có đường khác.
+- **Dự phòng: Trystero** (cùng interface `Transport`). Đổi sau khi đo: PeerJS vào phòng nhanh và ổn định hơn trên trang lạnh; Trystero giữ lại vì không phụ thuộc broker PeerJS.
 - **Không dùng** d1, d2, d3: vi phạm ràng buộc GitHub Pages.
 
 ### NAT và TURN
@@ -90,7 +91,7 @@ Luồng một lượt:
 
 - **Bảng**: `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (23 chữ + 8 số = 31). Bỏ `0 O 1 I L` để tránh nhầm khi đọc. Độ dài 5. Ví dụ `K7QX2`, hiển thị `K7Q-X2`.
 - **Chuẩn hóa** (`src/net/code.ts`): viết hoa, bỏ mọi ký tự ngoài bảng và khoảng trắng/gạch. Trả `{ok:true, code}` hoặc `{ok:false, reason}`. Ký tự cấm (`0 O 1 I L`) báo lỗi ngay, không chặn gõ tiếp.
-- **Topic**: Trystero `joinRoom({ appId: "middle-earth-monopoly-v1" }, code)`. PeerJS: host `new Peer("mm1-" + code)`, client kết nối tới đúng id đó.
+- **Topic**: PeerJS: host `new Peer("lotrmm1-" + code)`, khách `connect` tới đúng id đó (mục 10b). Trystero: `joinRoom({ appId: "middle-earth-monopoly-v1" }, code)`.
 - **Phiên bản**: mọi thông điệp có `v: 1`; client lệch phiên bản bị `reject "version"`.
 - **Va chạm**:
   - Trystero: host gửi `hostHello {code, nonce}` và chờ 1,5 s. Nếu nghe thấy `hostHello` có nonce khác, host đổi mã (tối đa 5 lần).
@@ -211,16 +212,91 @@ AI không đi qua mạng: host chạy `nextAiAction(state, hostRng)` khi `actorS
 
 | Sự kiện | Hành vi |
 |---|---|
-| Client rớt trong sảnh | Ghế giải phóng ngay. Vào lại bằng ghế trống bất kỳ. |
+| Client rớt trong sảnh | Ghế giữ 30 s (như trong ván). Vào lại bằng token thì lấy lại đúng ghế. Hết 30 s thì ghế trống. Client bấm "Rời phòng" thì ghế trống ngay. |
 | Client rớt trong ván | Host đánh `connected:false`, giữ ghế 30 s. Trong 30 s, `hello{token}` nhận `welcome` và `start` (trạng thái đầy đủ). |
 | Hết 30 s | Host đặt `players[seat].isAI = true`, gán personality theo ghế, thông báo "X đã rời, AI tiếp quản". Ván tiếp tục. Người đó vào lại sau bị `reject "started"` (v1, chưa có khán giả). |
 | Client bấm "Rời phòng" trong ván | Hỏi xác nhận. Host chuyển AI ngay. |
-| Host rời, đóng tab, hoặc không ping 10 s | Client báo "Phòng đã đóng". Không có host migration (đã chấp nhận). |
+| Host đóng hẳn ("Về menu") | Host gửi `roomClosed`. Client báo "Phòng đã đóng" ngay. |
+| Host đóng tab, mất mạng, hoặc tải lại | Client chờ host quay lại 15 s (`hostBackMs`). Host tải lại và mở lại cùng mã thì client vào lại ghế. Hết 15 s: "Phòng đã đóng". Không có host migration (đã chấp nhận). |
 | Host tab ngủ hoặc nền | Timer bị giãn. UI cảnh báo host giữ tab mở. `navigator.wakeLock` là tùy chọn. |
 
 Token: host sinh 16 hex mỗi ghế người. Client lưu trong `sessionStorage` (không `localStorage`, để mất khi đóng tab).
 
 ---
+
+## 10b. PeerJS (transport mặc định, `src/net/transports/peerjs.ts`)
+
+- Broker công cộng `0.peerjs.com` chỉ làm tín hiệu. Dữ liệu đi qua WebRTC data channel theo mô hình sao: host ở giữa, khách chỉ nối tới host (khớp với giao thức host-quyết-định).
+- Host mở `new Peer("lotrmm1-" + mã)`. Broker báo `unavailable-id` (mã trùng): `RoomIdTakenError`, `lobbyStore` thử mã khác, tối đa 5 lần.
+- Khách mở `new Peer()` rồi `connect("lotrmm1-" + mã, { reliable, serialization: "raw" })`. Không có host: `peer-unavailable`, báo "Không tìm thấy phòng" trong vài giây, không đợi hết giờ.
+- Vào phòng tối đa 12 s (`joinTimeoutMs`). Hết giờ: "Không vào được phòng", kèm nút Thử lại (cùng mã). Trong lúc chờ có nút Hủy.
+- Khách không vào sảnh cho đến khi nhận `welcome` từ host. Nếu tin hello không tới host (chiều khách sang host bị chặn), khách gửi lại rồi báo lỗi khi hết giờ. Không có "sảnh ma".
+- Khách tự gọi lại host mỗi 1,5 s khi kết nối rớt (`redial`), nên host tải lại vẫn gặp lại khách. Một lần gọi lại không mở được (host chưa lên, `peer-unavailable`) được gọi lại tiếp sau 1,5 s. Lưu ý: `close()` của PeerJS trên kết nối chưa mở không phát sự kiện `close`, nên bản đầu bị kẹt. Đã sửa.
+- Host kiểm tra còn sống: mỗi ping (3 s) khách đáp `pong`. Ghế im lặng quá max(12 s, 4 lần ping) bị coi như rớt (vào thời gian ân hạn). Lý do: khi tab khách đóng, host đôi khi không nhận sự kiện đóng kết nối và ghế kẹt "đang kết nối" mãi. Khách không ghế nhưng vẫn gửi tin thì host gửi lại `hostHello`, khách gửi hello kèm token và lấy lại ghế.
+- Khôi phục host: mỗi thay đổi (ghế, token, ván) được lưu vào sessionStorage của tab (`saveHostSnapshot`). Tải lại trang thì mở lại cùng mã, mở lại ghế và ván; khách lấy lại ghế bằng token. Nếu mã còn bị giữ hơn 20 s, hoặc dữ liệu hỏng, phòng đóng và màn "Phòng đã đóng" nêu lý do.
+- Khách tải lại trang: tự vào lại đúng ghế bằng token đã lưu trong tab (màn tham gia điền sẵn mã và tự gửi).
+- Chỉ tab giữ token mới lấy lại được ghế. Tab giữ token có thể lấy ghế đang được ghi "kết nối" từ kết nối cũ (tab đã tải lại trước khi host kịp thấy). Tab mới không có token không vào được ghế người khác.
+- Dự phòng: `?net=trystero` (hoặc `localStorage["mm.net"] = "trystero"`).
+
+**Kết quả đo** (Chrome thật qua Playwright, một máy, bản dev và bản production `vite preview` tại `/lotr-monopoly/`):
+
+| Phép thử | Kết quả |
+|---|---|
+| Vào bằng mã gõ tay (N = 10, dev) | 10/10 thành công, trung vị 1819 ms |
+| Vào bằng link `#join=` lạnh (N = 10, dev) | 10/10 thành công, trung vị 2603 ms (min 2516, max 3450) |
+| Link lạnh, production (3 lần) | 3/3, khoảng 2,3 s |
+| Link có hash ngay lần tải đầu (3 lần) | 3/3, khoảng 2,2 s |
+| Link lộn xộn `#join=ab%20c-de` (3 lần) | 3/3, khoảng 2,2 s, không lỗi HTTP hay trang |
+| Link tới mã không có phòng | Sau khoảng 3 s: "Không tìm thấy phòng", có nút Thử lại, không còn spinner |
+| E2E hai khách và host, đủ 20 lượt (1 lần chạy đầy đủ, 24/24 kiểm tra) | Host tải lại trong sảnh: khách lấy lại ghế khoảng 2,4 s. Host tải lại giữa ván: khách lấy lại ghế khoảng 3 s, trạng thái khớp. Khách tải lại giữa ván: khoảng 3,5 s. Khách đóng tab: ghế thành AI sau khoảng 44 s. Host đóng: khách thấy "Phòng đã đóng" sau khoảng 11 s |
+| Loopback (`scripts/net-loopback.ts`) | 11/11 |
+
+Các con số là một lần chạy đầy đủ cho e2e và 10 lần cho đo tham gia, trên một máy, nên chỉ là ước lượng.
+
+**Treo vô hạn trên trang công khai (chưa tái hiện)**: không tái hiện được. Trên bản production mới, link lạnh chỉ mất 2,2 đến 2,5 s, với cả PeerJS lẫn Trystero. Nguyên nhân khả dĩ nhất là bản cũ: màn tham gia hiện spinner "Đang tìm phòng" không có nút Hủy và không có giới hạn thời gian ngắn, nên khi relay Nostr của Trystero chậm hoặc không tới được thì người dùng chờ rất lâu. Bản này có giới hạn 12 s, nút Hủy, thông báo lỗi và nút Thử lại (mục 10b ở trên và `JoinRoom.tsx`).
+- Cho giọng nói sau này: `currentTransportRoom()` (lobbyStore) trả về `TransportRoom`; với PeerJS, `room.peer` là `Peer` gốc (có thể dùng `peer.call`). Giọng nói đã cài, xem mục 10c.
+
+---
+
+## 10c. Giọng nói (voice chat): `voice.ts`, `voiceRoster.ts`, `voiceStore.ts`, `ui/VoiceControls.tsx`
+
+**Phạm vi.** Chỉ chạy trên transport PeerJS (dùng `room.peer`). Với `?net=trystero` nút bị khóa và có lời giải thích. Chat chữ là việc khác, không nằm trong mục này.
+
+**Kiến trúc.**
+- Lưới đầy đủ (mesh) các cuộc gọi media PeerJS (`peer.call`) giữa những người đã vào voice, trên cùng đối tượng `Peer` và cùng cấu hình ICE của phòng (`ice.ts`). Tối đa 4 ghế, tức tối đa 6 cuộc gọi.
+- Danh sách (roster) do host giữ: host biết PeerJS id của mọi ghế người và ai đã vào voice (host cũng tự tính phần của chính nó). Host gửi `voiceRoster {seats: [{seat, peerId, voice}]}` cho khách khi danh sách đổi và mỗi 4 s. Khách gửi `voice {on}` cho host khi bật hoặc tắt voice. Hai thông điệp đi trên kênh dữ liệu sẵn có, định nghĩa trong `voiceRoster.ts`. `protocol.ts`, `host.ts`, `client.ts` không đổi: host và khách bỏ qua thông điệp lạ, nên không đụng vào phần chat chữ.
+- Quy tắc gọi: ghế thấp gọi ghế cao. Ghế cao chỉ trả lời cuộc gọi từ ghế thấp hơn mà danh sách ghi là đã vào voice. Cuộc gọi tới trước khi danh sách về được giữ tối đa 6 s rồi đóng. Cuộc gọi không được trả lời sau 8 s bị hủy và gọi lại sau 1,5 s. Vì vậy không bao giờ có hai cuộc gọi cho một cặp.
+- Người chỉ nghe (không có micro): vào bằng "Chỉ nghe", hoặc tự vào lại sau khi tải lại trang. Người này gửi một track im lặng (từ `AudioContext`), nên vẫn có bộ gửi âm thanh trong mọi cuộc gọi và nghe được mọi người. Bật micro sau đó dùng `replaceTrack` trên cùng cuộc gọi, không gọi lại.
+- Micro chỉ được xin khi người chơi bấm (vào voice có micro, hoặc bấm "Mic" khi đang chỉ nghe). Tắt micro là `track.enabled = false`: track không bị gỡ, cuộc gọi giữ nguyên. Nhấn-để-nói (phím V, giữ để nói) bỏ qua khi đang gõ trong ô nhập.
+- Điếc: tắt `audio.muted` mọi âm thanh vào, chỉ trên máy này. Âm lượng và tắt tiếng từng người lưu theo ghế, trong bộ nhớ trang.
+- Chỉ báo đang nói: `AnalyserNode` trên từng luồng, lấy mẫu mỗi 100 ms, ngưỡng RMS 0,02, giữ 600 ms. Store chỉ được ghi khi trạng thái đổi, nên React không render theo từng khung hình. Vòng sáng hiện trên thẻ người chơi (HUD) và trên ghế ở sảnh.
+- Tự nối lại: người chơi tải lại trang sẽ vào lại phòng bằng token (như cũ). Nếu trước đó đã vào voice trong phòng đó, họ tự vào lại ở chế độ chỉ nghe, không mở micro. Khi một peer mất kết nối, các cuộc gọi tới nó đóng. Khi peer có id mới trong danh sách, cuộc gọi tới id mới được mở. Khi khách mất host, danh sách trống và mọi cuộc gọi đóng; host quay lại thì danh sách và các cuộc gọi trở lại.
+- Dọn dẹp: rời voice (đóng cuộc gọi, dừng track, gỡ phần tử audio, đóng `AudioContext`), rời phòng, phòng đóng, và `pagehide` (tải lại hoặc đóng tab, giữ ý định vào lại sau khi tải).
+- Lời báo lần đầu (một lần, lưu trong trình duyệt): voice nối trực tiếp giữa người chơi (WebRTC), nên địa chỉ IP có thể thấy được với những người trong phòng.
+
+**Giới hạn (nói thẳng).**
+- Không có TURN (ICE chỉ có STUN, như phần 12). NAT đối xứng hoặc tường lửa chặt sẽ không nối được, và giao diện chưa báo riêng lỗi này (cuộc gọi chỉ không bao giờ có luồng). Muốn chạy qua mọi NAT thì phải cấu hình `VITE_TURN_*` (xem phần 12).
+- Host phải ở lại: host rời là voice mất, không có host migration (như phần 10). Khách chờ host quay lại.
+- Tối đa 4 ghế, tức lưới tối đa 6 cuộc gọi. Mỗi người tải lên và tải về (N-1) luồng, đủ cho nhóm bạn bè.
+- Lộ IP giữa người chơi: WebRTC kết nối trực tiếp, không qua máy chủ (lời báo nêu rõ điều này).
+- Tắt micro vẫn gửi gói im lặng (số gói vẫn tăng), chỉ không còn tiếng.
+- Chưa kiểm chứng trên mạng thật: mọi thử nghiệm chạy trên một máy, cùng mạng nội bộ, nên không chứng minh được việc vượt NAT.
+
+**Kiểm thử.**
+- `scripts/voice-roster-test.ts` (trong `npm test`): 11 kiểm tra. Gồm bộ kiểm tra thông điệp lỗi, dựng danh sách, quy tắc gọi trên mọi tổ hợp ghế (4⁴) và cờ tham gia (2⁴), có kiểm "mỗi cặp đúng một cuộc gọi", người chỉ nghe, rời voice, tải lại và vào lại, host tải lại.
+- `_tools/voice-e2e.mjs` (Chrome thật, `--use-fake-device-for-media-stream`): 37 kiểm tra. Ba người vào voice, mọi cuộc gọi sống sau 1,7 s. Cả 6 luồng vào đều tăng về gói, byte và năng lượng âm thanh. Tắt micro của host làm năng lượng âm thanh ở khách về 0,00000 (trước đó 0,80666). Điếc, nhấn-để-nói V, người tải lại vào lại ở chế độ chỉ nghe và nghe được hai người kia, bật micro sau đó, rời voice, voice còn lại khi game bắt đầu, host đóng phòng thì mọi người được dọn sạch.
+- `_tools/voice-fallback-e2e.mjs`: 6 kiểm tra. Trystero khóa nút và giải thích; micro bị từ chối cho thông báo tiếng Việt và "Vào chỉ nghe" vẫn vào được không cần micro.
+- Ảnh kiểm tra: `_tools/voice-shots/` (sảnh và ván, 1440×810 và 390×844), đã xem để kiểm tra không chồng lên bàn, thanh hành động hay chat.
+
+---
+
+## 10d. Chat chữ (`protocol.ts` mục chat, `host.ts`, `client.ts`, `ui/ChatPanel.tsx`)
+
+- Chat là công khai: không cần lọc theo người nhận. Host là nguồn duy nhất: khách gửi `chat {text}`, host kiểm tra rồi phát `chatMsg {msg}` tới mọi ghế (cả người gửi). Khách vừa vào hoặc vừa nối lại nhận `chatHistory` (tối đa 100 dòng) sau `welcome`.
+- Kiểm tra ở host: bỏ ký tự điều khiển, ký tự vô hình và ký tự đảo chiều; gộp khoảng trắng; tối đa 300 ký tự; mỗi ghế 1 tin mỗi 700 ms và 20 tin mỗi phút. Tin thừa bị bỏ, người gửi nhận thông báo riêng "Bạn nhắn quá nhanh".
+- Dòng hệ thống (kind `system`, chữ nghiêng): có người vào, rời, bị đuổi, AI tiếp quản ghế, chủ phòng quay lại sau khi tải lại.
+- Host giữ 100 dòng gần nhất và lưu cùng ảnh chụp phòng (sessionStorage), nên tải lại trang chủ phòng vẫn còn lịch sử.
+- Giao diện: sảnh có khung chat nhúng; trong ván là nút tròn góc dưới trái có huy hiệu số tin chưa đọc, bảng 300x260 và bong bóng 4 giây. Trên điện thoại bảng chat là tấm kéo cao tối đa 45% màn hình. Phím gõ trong ô chat không tới các phím tắt của ván (F, H, M, C, Esc).
 
 ## 11. Độ trễ và chống gian lận
 
@@ -237,7 +313,7 @@ Token: host sinh 16 hex mỗi ghế người. Client lưu trong `sessionStorage`
 - Không dùng React Router. Điều hướng bằng hash (`#join=CODE`) hoặc không router.
 - Pages là HTTPS, WebRTC chạy được. Localhost là secure context.
 - TURN không hardcode. Biến build-time `VITE_TURN_URLS`, `VITE_TURN_USER`, `VITE_TURN_CRED` (nếu dùng, chúng nằm trong bundle công khai, ghi rõ điều này).
-- ICE mặc định: `[{ urls: "stun:stun.l.google.com:19302" }]`.
+- ICE: STUN `stun.l.google.com:19302` và `stun1`, cộng TURN từ `VITE_TURN_*` (`src/net/ice.ts`). Trystero dùng cấu hình riêng của nó.
 
 ---
 

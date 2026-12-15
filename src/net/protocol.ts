@@ -44,7 +44,9 @@ export type ClientMsg =
   | { v: 1; t: "action"; rid: string; action: Action }
   | { v: 1; t: "pong"; ts: number }
   /** The client leaves on purpose: the host hands the seat over at once (no grace period) */
-  | { v: 1; t: "leave" };
+  | { v: 1; t: "leave" }
+  // --- chat ---
+  | { v: 1; t: "chat"; text: string };
 
 // ------------------------------------------------------------------ host -> client
 
@@ -59,7 +61,12 @@ export type HostMsg =
   | { v: 1; t: "notice"; text: string }
   | { v: 1; t: "ping"; ts: number }
   | { v: 1; t: "kick"; reason: string }
-  | { v: 1; t: "roomClosed"; reason: string };
+  | { v: 1; t: "roomClosed"; reason: string }
+  // --- chat ---
+  /** One chat line, or a system line (msg.kind "system", seat null). Private notices go to one peer only. */
+  | { v: 1; t: "chatMsg"; msg: ChatMessage }
+  /** The room's recent chat (at most CHAT_HISTORY lines). Replaces what the guest has. */
+  | { v: 1; t: "chatHistory"; msgs: ChatMessage[] };
 
 // ------------------------------------------------------------------ encoding
 
@@ -88,7 +95,27 @@ const isTile = (x: unknown): x is number => isInt(x, 0, 39);
 const isPlayerId = (x: unknown): x is number => isInt(x, 0, SEAT_COUNT - 1);
 const STANCES: Stance[] = ["shieldwall", "counter", "skirmish"];
 const TACTICS: Tactic[] = ["charge", "flank", "barrage"];
-const SPELLS: SpellId[] = ["eagles", "earthquake", "eye", "balrog", "ward", "dragonfire"];
+// Record over the full union: adding a spell to SpellId without listing it here is a compile error
+const SPELLS: Record<SpellId, true> = {
+  eagles: true,
+  earthquake: true,
+  eye: true,
+  balrog: true,
+  ward: true,
+  dragonfire: true,
+  empower: true,
+  lightning: true,
+  invisible: true,
+  heal: true,
+  hex: true,
+  sleep: true,
+  teleport: true,
+  timeStop: true,
+  meteor: true,
+  charm: true,
+  fog: true,
+  shield: true,
+};
 
 export function sanitizeName(x: unknown): string | null {
   if (typeof x !== "string") return null;
@@ -149,7 +176,7 @@ export function isActionShape(a: unknown): a is Action {
       return TACTICS.includes(a.tactic as Tactic);
     case "cast":
       return (
-        SPELLS.includes(a.spell as SpellId) &&
+        SPELLS[a.spell as SpellId] === true &&
         (a.targetPlayer === undefined || isPlayerId(a.targetPlayer)) &&
         (a.targetTile === undefined || isTile(a.targetTile))
       );
@@ -217,6 +244,9 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return isInt(d.ts, 0, Number.MAX_SAFE_INTEGER) ? { v: 1, t: "pong", ts: d.ts } : null;
     case "leave":
       return { v: 1, t: "leave" };
+    // --- chat ---
+    case "chat":
+      return typeof d.text === "string" && d.text.length <= CHAT_RAW_MAX ? { v: 1, t: "chat", text: d.text } : null;
     default:
       return null;
   }
@@ -254,7 +284,70 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
       return { v: 1, t: "kick", reason: typeof d.reason === "string" ? d.reason : "" };
     case "roomClosed":
       return { v: 1, t: "roomClosed", reason: typeof d.reason === "string" ? d.reason : "" };
+    // --- chat ---
+    case "chatMsg": {
+      const msg = parseChatMsg(d.msg);
+      return msg ? { v: 1, t: "chatMsg", msg } : null;
+    }
+    case "chatHistory": {
+      if (!Array.isArray(d.msgs) || d.msgs.length > CHAT_HISTORY) return null;
+      const msgs = d.msgs.map(parseChatMsg).filter((m): m is ChatMessage => m !== null);
+      return { v: 1, t: "chatHistory", msgs };
+    }
     default:
       return null;
   }
+}
+
+// --- chat ---
+
+/** Longest chat line after cleaning (the host refuses longer ones). */
+export const CHAT_MAX_CHARS = 300;
+/** Lines the host keeps and sends to a guest on join or reclaim. */
+export const CHAT_HISTORY = 100;
+/** Minimum gap between two lines of one seat, in ms. */
+export const CHAT_MIN_GAP_MS = 700;
+/** Lines per seat per minute. */
+export const CHAT_PER_MINUTE = 20;
+/** Raw text above this length is not even cleaned (a guard against huge strings). */
+const CHAT_RAW_MAX = 2000;
+
+/** One line of the room chat. `seat` is null for system lines (kind "system"). `ts` is the host's clock (ms). */
+export interface ChatMessage {
+  id: number;
+  seat: number | null;
+  name: string;
+  text: string;
+  ts: number;
+  kind: "chat" | "system";
+}
+
+export type ChatCleanResult = { ok: true; text: string } | { ok: false; reason: "empty" | "tooLong" };
+
+/**
+ * Cleans a chat line: tabs and line breaks become spaces, control, zero-width and bidi-override characters are
+ * removed, runs of whitespace collapse to one space, and the result is trimmed. Empty and over-long lines are refused.
+ */
+export function cleanChatText(raw: string): ChatCleanResult {
+  const s = raw
+    .replace(/[\t\n\r\v\f\u0085\u2028\u2029]/g, " ")
+    // C0/C1 controls, zero-width marks, bidi embeddings and isolates (U+202A..U+206F), BOM, interlinear marks
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (s.length === 0) return { ok: false, reason: "empty" };
+  if (s.length > CHAT_MAX_CHARS) return { ok: false, reason: "tooLong" };
+  return { ok: true, text: s };
+}
+
+/** Validates one chat message from the wire. Null when a field is missing or wrong. */
+export function parseChatMsg(x: unknown): ChatMessage | null {
+  if (!isObj(x)) return null;
+  const { id, seat, name, text, ts, kind } = x;
+  if (!isInt(id, 0, Number.MAX_SAFE_INTEGER)) return null;
+  if (seat !== null && !isPlayerId(seat)) return null;
+  if (typeof name !== "string" || typeof text !== "string") return null;
+  if (!isInt(ts, 0, Number.MAX_SAFE_INTEGER)) return null;
+  if (kind !== "chat" && kind !== "system") return null;
+  return { id, seat, name: name.slice(0, 40), text: text.slice(0, CHAT_MAX_CHARS), ts, kind };
 }

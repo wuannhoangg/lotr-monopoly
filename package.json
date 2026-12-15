@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "simulate": "tsx scripts/simulate.ts",
-    "test": "tsx scripts/war-test.ts && tsx scripts/magic-test.ts && tsx scripts/buff-test.ts && tsx scripts/edge-test.ts && tsx scripts/spells-test.ts && tsx scripts/tax-test.ts && tsx scripts/nazgul-test.ts && tsx scripts/ai-legal-test.ts",
+    "test": "tsx scripts/war-test.ts && tsx scripts/magic-test.ts && tsx scripts/buff-test.ts && tsx scripts/edge-test.ts && tsx scripts/spells-test.ts && tsx scripts/tax-test.ts && tsx scripts/nazgul-test.ts && tsx scripts/ai-legal-test.ts && tsx scripts/voice-roster-test.ts",
     "fuzz": "tsx scripts/fuzz.ts"
   },
   "dependencies": {
@@ -19,6 +19,7 @@
     "@react-three/fiber": "^9.1.2",
     "@react-three/postprocessing": "^3.2.2",
     "gsap": "^3.13.0",
+    "peerjs": "^1.5.5",
     "postprocessing": "^6.39.6",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

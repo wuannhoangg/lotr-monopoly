@@ -2,6 +2,7 @@
 // Trạng thái "đã xem" chỉ được ghi qua markTutorialDone() (do phía gọi quyết định khi đóng).
 import { useEffect, useId, useRef, useState } from "react";
 import { Corners } from "./Ornaments";
+import { isTypingTarget } from "./keyGuard";
 import "./Tutorial.css";
 
 interface TutorialStep {
@@ -54,6 +55,8 @@ export function TutorialOverlay({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Phím gõ trong ô nhập (chat, tên...) không phải thao tác của hướng dẫn
+      if (isTypingTarget(e)) return;
       if (e.key === "Escape") {
         onClose();
       } else if (e.key === "ArrowRight") {

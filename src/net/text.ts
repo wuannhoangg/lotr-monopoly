@@ -3,13 +3,15 @@ export const NET_TEXT = {
   noTransport: "Không kết nối được tới mạng. Kiểm tra kết nối và thử lại.",
   noRoom: (code: string) => `Không tìm thấy phòng ${code}. Kiểm tra mã hoặc thử lại.`,
   invalidCode: "Mã phòng không hợp lệ.",
+  joinTimeout: (code: string) => `Không vào được phòng ${code}. Mạng chậm hoặc chủ phòng đang offline. Thử lại.`,
   forbiddenChars: (chars: string[]) => `Mã không có ký tự ${chars.join(", ")}, thử ký tự khác.`,
   full: "Phòng đã đủ người.",
   started: "Ván đã bắt đầu, không thể vào phòng.",
   version: "Phiên bản game khác với chủ phòng. Tải lại trang rồi thử lại.",
   closed: "Phòng đã đóng.",
   hostLeft: "Chủ phòng đã rời. Phòng đã đóng.",
-  hostLost: "Mất kết nối với chủ phòng. Đang thử lại trong 30 giây…",
+  hostLost: "Mất kết nối với chủ phòng. Đang chờ chủ phòng quay lại…",
+  resumeFailed: (code: string) => `Không khôi phục được phòng ${code}. Mã đã được máy chủ giữ hoặc dữ liệu phòng bị hỏng. Phòng đã đóng, hãy tạo phòng mới.`,
   hostSilent: "Không nhận được tín hiệu từ chủ phòng. Phòng đã đóng.",
   kicked: "Bạn đã bị chủ phòng đuổi khỏi phòng.",
   badName: "Tên không hợp lệ.",
@@ -27,6 +29,11 @@ export const NET_TEXT = {
   peerBack: (name: string) => `${name} đã kết nối lại.`,
   directFailed: "Không thiết lập được kết nối trực tiếp. Thử mạng khác.",
   timeout: "Chủ phòng không phản hồi. Thử lại sau.",
+  // --- chat ---
+  chatSystem: "Hệ thống",
+  chatTooLong: "Tin nhắn quá dài (tối đa 300 ký tự).",
+  chatRateLimited: "Bạn nhắn quá nhanh",
+  hostBack: "Chủ phòng đã quay lại.",
 } as const;
 
 /** Maps a host reject reason (protocol.ts RejectReason) to a Vietnamese message. */

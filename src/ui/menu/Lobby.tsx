@@ -10,6 +10,9 @@ import { useMenu } from "./menuState";
 import { useLobby, formatRoomCode, type LobbySeat } from "../../net/lobbyStore";
 import { inviteLink } from "./menuConfig";
 import { pressTick } from "./menuSfx";
+import { NetDock } from "../NetDock";
+import { useVoice } from "../../net/voiceStore";
+import { isTypingTarget } from "../keyGuard";
 
 const SEATS = 4;
 
@@ -46,6 +49,7 @@ function SeatCard({
   defaultDifficulty: AiDifficulty;
 }) {
   const L = useLobby.getState();
+  const talking = useVoice((s) => s.speakingSeats.includes(index));
   const race = PIECE_INFO[seat.race] ?? PIECE_INFO[0];
   const kindLabel = isMe ? "Bạn" : seat.kind === "human" ? "Người chơi" : seat.kind === "ai" ? "AI" : "Đang chờ";
   const personality = PERSONALITIES.find((p) => p.id === seat.personality);
@@ -60,7 +64,7 @@ function SeatCard({
 
   return (
     <article
-      className={`seat seat-${seat.kind}` + (isMe ? " seat-me" : "")}
+      className={`seat seat-${seat.kind}` + (isMe ? " seat-me" : "") + (talking ? " voice-speaking" : "")}
       aria-label={`Ghế ${index + 1}: ${seat.kind === "open" ? "đang chờ" : seat.name}`}
     >
       <header className="seat-head">
@@ -168,6 +172,7 @@ export function Lobby() {
   // Esc: đóng hộp hỏi trước; nếu không có thì hỏi rời phòng
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isTypingTarget(e)) return;
       if (e.key === "Escape") setConfirmLeave((c) => !c);
     };
     window.addEventListener("keydown", onKey);
@@ -234,6 +239,10 @@ export function Lobby() {
       </div>
     );
   }
+
+  // The room screen needs its four seats. leaveRoom() empties them, and a screen still showing the room for a
+  // moment must not draw seat cards from an empty list (MenuRoot moves to the menu on its own).
+  if ((L.status !== "lobby" && L.status !== "playing") || L.seats.length < SEATS) return null;
 
   const seatsUsed = L.seats.filter((s) => s.kind !== "open").length;
   const waitingReady = L.seats.filter((s, i) => s.kind === "human" && i !== 0 && !s.ready).length;
@@ -415,6 +424,7 @@ export function Lobby() {
           </div>
         </div>
       )}
+      <NetDock variant="lobby" />
     </section>
   );
 }

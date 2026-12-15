@@ -8,9 +8,9 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: radial-gradient(ellipse at center, rgba(20, 12, 4, 0.7), rgba(5, 3, 1, 0.88));
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  /* No backdrop-filter: blurring the live WebGL canvas every frame cost most of the frame budget on integrated GPUs.
+     A slightly more opaque scrim gives the same dimmed look. */
+  background: radial-gradient(ellipse at center, rgba(20, 12, 4, 0.8), rgba(5, 3, 1, 0.93));
   overflow: hidden;
 }
 

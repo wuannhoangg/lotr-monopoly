@@ -1,6 +1,6 @@
 # Lobby API (src/net)
 
-Status: implemented; loopback-tested; real-network (two browser) test pending. Written for the menu/lobby UI agent.
+Status: implemented on PeerJS (default) and Trystero (fallback). Loopback-tested (`scripts/net-loopback.ts`); two-browser tested (`_tools/net-e2e.mjs`, `_tools/net-join-bench.mjs`), results in DESIGN-MULTIPLAYER.md section 10b.
 Design: `DESIGN-MULTIPLAYER.md`. Do not import host.ts, client.ts or the transports from UI code; use `lobbyStore.ts` only.
 
 ## Import
@@ -43,8 +43,12 @@ The host is always seat 0 (`kind: "human"`, `ready: true`). Races are unique acr
 | action | who | notes |
 |---|---|---|
 | `createRoom(name): Promise<void>` | anyone | host: status goes `creating` then `lobby`. Failure: `error`. |
-| `joinRoom(code, name): Promise<void>` | anyone | normalizes the code. Invalid: `error` set at once (see `forbiddenRoomCodeChars` for the hint). Joining: `joining`, then `lobby`. Timeout after 25 s (Nostr discovery is slower than WebRTC: about 2 to 5 s after the guest opens the room, more when relays fail): `error` "Không tìm thấy phòng". |
-| `leaveRoom(): Promise<void>` | anyone | back to `idle`. Host: closes the room for everyone. |
+| `joinRoom(code, name): Promise<void>` | anyone | normalizes the code. Invalid: `error` set at once (see `forbiddenRoomCodeChars` for the hint). Joining: `joining` (shows Hủy), then `lobby` only after the host's welcome. No host for the code: `error` "Không tìm thấy phòng" within seconds. Still not seated after 12 s: `error` "Không vào được phòng …" (the join screen offers Thử lại with the same code). |
+| `leaveRoom(): Promise<void>` | anyone | back to `idle` at once (seats emptied before the room closes, so a screen still on the room draws nothing from them). Host: closes the room for everyone. The lobby screen returns nothing unless the status is `lobby` or `playing`. |
+| `cancelJoin(): void` | guest | aborts a join in progress (the Hủy button). Back to `idle`, no error. |
+| `createRoom` | host | tries up to 5 codes when the broker says the code is taken. |
+| `currentTransportRoom(): TransportRoom \| null` | anyone | the live transport room (host or guest). `room.peer` is the raw PeerJS `Peer` on PeerJS (for voice calls later). |
+| `savedRoomHint()` / `resumeSavedHost()` | menu | after a reload: a saved host room is re-opened (same code, seats and game); a saved guest seat is rejoined with its token (the join screen fills the code). See DESIGN-MULTIPLAYER.md 10b. |
 | `setMySeatInfo({ name?, race? })` | anyone in lobby | host: own seat; client: sent to host. Taken race sets `notice`. |
 | `setReady(ready)` | client | host is always ready (no-op for host). |
 | `hostSetSeat(i, { kind: "open"\|"ai", personality?, difficulty? })` | host | `"human"` is not accepted; a seated human must be kicked first. Refusals go to `notice`. |
@@ -55,7 +59,7 @@ The host is always seat 0 (`kind: "human"`, `ready: true`). Races are unique acr
 | `clearError()` | anyone | after `closed` / `error`: back to `idle`. |
 
 Status flow: `idle -> creating -> lobby -> playing`. Client: `idle -> joining -> lobby -> playing`.
-Ends in `closed` (host left, kicked, room closed, host silent 10 s, host gone 30 s in a game) or `error` (could not join, refused). Both have a Vietnamese `error`.
+Ends in `closed` (host left, kicked, room closed, host silent 10 s, host not back within 15 s) or `error` (could not join, refused). Both have a Vietnamese `error`.
 
 ## Helpers
 
@@ -76,10 +80,58 @@ Ends in `closed` (host left, kicked, room closed, host silent 10 s, host gone 30
 
 ## Transport
 
-`Transport` (src/net/transport.ts) has one implementation for the real network (`transports/trystero.ts`, Nostr signalling, WebRTC data) and `transports/loopback.ts` (in-memory, tests). Set with `setTransport(t)` (lobbyStore) only in tests.
+`Transport.join(roomId, role)` (src/net/transport.ts; role `"host"` or `"guest"`). Implementations: `transports/peerjs.ts` (default, PeerJS broker + WebRTC, star topology), `transports/trystero.ts` (fallback: `?net=trystero` or localStorage `mm.net`), `transports/loopback.ts` (in-memory, tests). Errors: `RoomIdTakenError` (host: code taken), `RoomNotFoundError` (guest: no host). Set with `setTransport(t)` (lobbyStore) only in tests. ICE servers: `src/net/ice.ts`.
 
 ## Limits
 
-- Host must stay open. No host migration. Clients wait 30 s for the host to return during a game, then the room closes.
+- No host migration. A host that closes its tab ends the room. A host that reloads its tab gets the room back (same tab only, from sessionStorage). Clients wait 15 s for the host to return, then the room closes.
+- Seats: a lost link (lobby or game) keeps the seat 30 s (grace). A seated peer silent for max(12 s, 4 ping intervals) counts as lost. In a game the seat then becomes an AI.
+- A token holder can take over a seat still marked connected (the tab reloaded before the old link was noticed).
+- Seat tokens live in sessionStorage: a new tab cannot take over a seat.
 - Rooms are not secret: anyone with the code can join while the lobby is open.
 - Full state is sent after every action (no delta). Size to be measured by the test script.
+
+## Text chat (`protocol.ts` chat block, `host.ts`, `client.ts`, `ui/ChatPanel.tsx`, `ui/NetDock.tsx`)
+
+- State (`useLobby`): `chat: ChatMessage[]` (oldest first, at most 100), `chatUnread: number`. Actions: `sendChat(text): boolean`, `markChatRead()`. Both are reset when the room is left or closed. `sendChat` returns false when the line was not sent (this tab is not welcomed by the host yet, or the link is gone): the box keeps the text and shows "Chưa kết nối xong, thử lại sau giây lát." for 3 s.
+- `ChatMessage` (exported from lobbyStore): `{ id, seat: number | null, name, text, ts /* host clock, ms */, kind: "chat" | "system" }`. System lines have `seat: null` and are shown in italics.
+- Wire: client to host `{t:"chat", text}`. Host to every seated tab `{t:"chatMsg", msg}`, the sender's own tab included (the echo). Host to a guest after `welcome` (join or reclaim) `{t:"chatHistory", msgs}`, which replaces what the guest has. Private notices (too long, too fast) are `chatMsg` to the sender only and are not kept.
+- Host validation (`cleanChatText`): tabs and line breaks become spaces, control, zero-width and bidi-override characters are removed, whitespace collapses, the result is trimmed. Empty is ignored silently. Over 300 characters is refused with "Tin nhắn quá dài (tối đa 300 ký tự)." One line per 700 ms per seat and 20 per minute per seat; the excess gets "Bạn nhắn quá nhanh" (private). Raw input over 2000 characters is not parsed.
+- System lines from the host: a player joined, left (lobby or game), was kicked, an AI took the seat, and the host came back after a reload.
+- The host keeps the last 100 lines and saves them with the room snapshot (sessionStorage, `chat` and `chatSeq`), so a host reload keeps the history.
+- Unread: a line from another seat (or a system line) counts while the chat is not on screen. Own lines and the history after a join or reload do not count.
+- Keys typed in the chat input stop at the input (`stopPropagation`), so the game hotkeys (F, H, M, C, Esc), the tutorial arrows and the lobby Esc do not see them. The window-level handlers (App hotkeys, Tutorial, BattleReport, lobby Esc) also ignore keys whose target is an input, textarea, select or contenteditable (`isTypingTarget` in `ui/keyGuard.ts`).
+- UI: `<NetDock variant="lobby">` puts the chat box and the voice section side by side at the foot of the lobby (one column on screens under 900 px). `<NetDock variant="game">` is one panel bottom-left with two tabs, "Trò chuyện" (unread badge) and "Voice" (people in voice, and a dot while anyone talks; both stay visible on the tab that is not open). Collapsed it is two round buttons (chat with the unread badge, voice with the count and a pulsing ring while someone talks), and a bubble for 4 s when a new line arrives while collapsed. On phones the panel is a sheet above the action bar (at most 40 vh). Open/closed and the tab are kept in localStorage `mm.netDock` (`ui/netDockStore.ts`, read and written in try/catch); with nothing saved the panel opens on Voice on desktop and starts collapsed on phones. Quick lines: "Nhanh lên!", "Hay lắm!", "Cho mình mua với", "Xin chào", "GG".
+
+## Voice chat (`voice.ts`, `voiceRoster.ts`, `voiceStore.ts`)
+
+PeerJS rooms only: the voice calls use the room's raw `Peer` (`room.peer`). On `?net=trystero` the controls are disabled and say why. Design, limits and the test results: DESIGN-MULTIPLAYER.md, section 10c.
+
+State: `useVoice` (zustand, `src/net/voiceStore.ts`), read by `ui/VoicePanel.tsx` and by the speaking rings (`Hud.tsx`, `menu/Lobby.tsx`).
+
+UI (`ui/VoicePanel.tsx`, inside the chat/voice dock of `ui/NetDock.tsx`): one panel, always on screen in the lobby and on the Voice tab in the game. Before the first join the one-time note (the direct-connection warning) stays on top until it is acknowledged ("Đã hiểu, vào voice" or "Chỉ nghe"). Then: the join button ("Vào voice" / "Rời voice"), the microphone, deafen and push-to-talk switches, and one row per human seat: a coloured name, a dot that lights while the seat talks, and for others a volume slider and a mute-for-me button. Seats not in voice show greyed with "chưa vào voice". Trystero disables the join button and says why. Buttons keep their labels for the browser tests (`.voice-cluster`, `.voice-btn`, `.voice-note`, `.voice-msg`).
+
+| field | type | meaning |
+|---|---|---|
+| `available` | `boolean` | the room has a PeerJS peer (false on Trystero or outside a room) |
+| `joined` / `joining` | `boolean` | in voice / a join is in progress |
+| `listenOnly` / `micOn` / `micOpen` | `boolean` | no microphone (silent track) / mute switch / the mic is sending now |
+| `micSpeaking` / `deafened` / `pushToTalk` / `pttHeld` | `boolean` | own level above threshold / incoming muted / V push-to-talk / V held |
+| `error` / `notice` | `string \| null` | Vietnamese message (refused mic, autoplay blocked) |
+| `noteSeen` | `boolean` | the one-time note about direct connections was acknowledged |
+| `mySeat` / `inVoice` | `number \| null` / `number[]` | my seat, seats that joined voice (from the roster) |
+| `speakingSeats` | `number[]` | seats talking now (written only on change) |
+| `perPeer` | `Record<seat, { speaking, connected, volume, muted }>` | per seat; `volume` 0..1 and `muted` are the local player's choices |
+
+Actions (`src/net/voice.ts`; the UI calls these, nothing else):
+
+| action | notes |
+|---|---|
+| `joinVoice({ listenOnly? })` | without `listenOnly` asks for the microphone now: call it from a click. With `listenOnly` no microphone is touched. |
+| `leaveVoice({ forget? })` | closes calls, stops tracks, removes audio. `forget` drops the rejoin-after-reload wish. |
+| `toggleMic()` | mute switch. In listen-only mode the first call asks for the microphone. |
+| `setDeafened(b)`, `setPushToTalk(b)` | deafen mutes all incoming audio on this device. Push-to-talk opens the mic only while V is held (ignored while typing). |
+| `setPeerVolume(seat, 0..1)`, `setPeerMuted(seat, b)` | playback choices per seat |
+| `dismissVoiceNote()`, `clearVoiceNotice()` | UI housekeeping |
+
+The engine starts when `voice.ts` is first imported (intervals, lobby subscription, key handlers). Wire messages (`VoiceWire` in `voiceRoster.ts`, not in `protocol.ts`; `host.ts` and `client.ts` ignore them): `voiceRoster {seats: [{seat, peerId, voice}]}` (host to guests) and `voice {on}` (guest to host). DEV builds expose `window.__mmVoice` for the browser test.

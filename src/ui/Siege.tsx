@@ -1,5 +1,6 @@
 // Hộp thoại vây hãm: hiện khi người chơi con người đứng trên lãnh địa đối thủ không được bảo hộ.
 import { useStore } from "../store";
+import { useFxSettled } from "./useFxSettled";
 import { currentPlayer, rentOf } from "../game/engine";
 import { GROUP_META, ZONE_META, tileAt } from "../game/board";
 import { SCOUT_COST } from "../game/balance";
@@ -14,7 +15,8 @@ import { TACTICS, bandView, bestTactic, fmtRatio, forecastFor, stanceList, tacti
 export function SiegeModal() {
   const game = useStore((s) => s.game);
   const pd = game?.pending;
-  if (!game || !pd || pd.type !== "siege") return null;
+  const ready = useFxSettled(pd?.type === "siege");
+  if (!game || !pd || pd.type !== "siege" || !ready) return null;
   const cur = currentPlayer(game);
   if (cur.isAI || cur.bankrupt) return null;
   return <SiegeBody game={game} pd={pd} />;

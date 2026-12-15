@@ -23,12 +23,14 @@ import { BattleReport } from "./ui/BattleReport";
 import { GameOverModal } from "./ui/GameOver";
 import { SettingsModal } from "./ui/Settings";
 import { TutorialOverlay } from "./ui/Tutorial";
-import { isTutorialDone, markTutorialDone } from "./ui/tutorialState";
+import { isTutorialDone, markTutorialDone, whenSceneSettled } from "./ui/tutorialState";
 import { applyPrefs } from "./ui/prefsApply";
 import { toggleCameraMode } from "./ui/CameraToggle";
 import { DockFrame } from "./ui/WarCommon";
 import type { DockKind } from "./ui/warLogic";
 import { S } from "./ui/strings";
+import { NetDock } from "./ui/NetDock";
+import { isTypingTarget } from "./ui/keyGuard";
 
 export default function App() {
   const game = useStore((s) => s.game);
@@ -51,9 +53,10 @@ export default function App() {
     applyPrefs(prefs, muted);
   }, [prefs, muted]);
 
-  // Hướng dẫn lần đầu: hiện khi bắt đầu một ván nếu chưa từng xem
+  // Hướng dẫn lần đầu: hiện khi bắt đầu một ván nếu chưa từng xem, sau khi cảnh 3D đã ổn định (không hiện lúc đang tải)
   useEffect(() => {
-    if (started && !isTutorialDone()) setTutorialOpen(true);
+    if (!started || isTutorialDone()) return;
+    return whenSceneSettled(() => setTutorialOpen(true));
   }, [started]);
 
   // Phím tắt: F thành trì, H anh hùng, M tắt/bật âm thanh, C đổi góc nhìn, Esc đóng bảng và hộp thoại (bỏ qua khi đang gõ trong ô nhập)
@@ -63,8 +66,7 @@ export default function App() {
       setDockCollapsed(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (isTypingTarget(e)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") {
         setDock(null);
@@ -150,6 +152,7 @@ export default function App() {
         />
       )}
       {tutorialOpen && <TutorialOverlay onClose={closeTutorial} />}
+      <NetDock variant="game" />
       <GameOverModal />
     </div>
   );

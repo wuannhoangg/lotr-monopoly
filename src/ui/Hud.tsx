@@ -17,6 +17,9 @@ import { humanOf, type DockKind } from "./warLogic";
 import { Icon, type IconName } from "./icons";
 import { isSmallScreen, useUiFlag } from "./uiPrefs";
 import { CameraToggle } from "./CameraToggle";
+import { useFxSettled } from "./useFxSettled";
+import { useVoice } from "../net/voiceStore";
+import { useLobby } from "../net/lobbyStore";
 
 /** Tính cách của ghế AI: đã chọn, hoặc theo thứ tự vòng tròn như engine (profileOf) */
 function personaOf(p: Player) {
@@ -51,9 +54,14 @@ export function Hud({
   const dispatch = useStore((s) => s.dispatch);
   const muted = useStore((s) => s.muted);
   const toggleMute = useStore((s) => s.toggleMute);
+  // the debt banner waits for the move and rent cinematic that caused it (see useFxSettled)
+  const debtReady = useFxSettled(game?.pending?.type === "debt");
   const [helpOpen, setHelpOpen] = useState(false);
   const [leftOpen, setLeftOpen] = useUiFlag("left-open", () => !isSmallScreen());
   const [barOpen, setBarOpen] = useUiFlag("bar-open", true);
+  // voice: the speaking ring goes on the player whose seat is talking (seats map to player ids in network games)
+  const speakingSeats = useVoice((s) => s.speakingSeats);
+  const gameSeats = useLobby((s) => s.gameSeats);
   if (!game) return null;
   const cur = currentPlayer(game);
   const busy = !!game.pending || !!game.trade;
@@ -92,7 +100,8 @@ export function Hud({
           const persona = p.isAI ? personaOf(p) : null;
           const activeBuffs = p.buffs.filter((b) => b.rounds > 0);
           const active = game.current === p.id && game.phase !== "gameover";
-          const cls = "panel player-card" + (active ? " active" : "") + (p.bankrupt ? " dead" : "");
+          const talking = gameSeats[p.id] !== undefined && speakingSeats.includes(gameSeats[p.id]);
+          const cls = "panel player-card" + (active ? " active" : "") + (p.bankrupt ? " dead" : "") + (talking ? " voice-speaking" : "");
           if (!leftOpen) {
             return (
               <div key={p.id} className={cls + " mini"} title={`${p.name}: ${money(p.cash)}`}>
@@ -307,7 +316,7 @@ export function Hud({
           </div>
         )}
         <DestroyRingButton />
-        {game.pending?.type === "debt" && humanTurn && (
+        {game.pending?.type === "debt" && humanTurn && debtReady && (
           <div className="debt-banner">
             ⚠️ {S.hud.debt(game.pending.amount)}
             {game.pending.creditor !== null &&

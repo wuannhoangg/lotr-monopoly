@@ -69,6 +69,7 @@ export type IconName =
   | "chevLeft"
   | "chevRight"
   | "chronicle"
+  | "chat"
   | "coin"
   | "book"
   | "clock"
@@ -298,6 +299,8 @@ const ICON_PATHS: Partial<Record<IconName, ReactElement>> = {
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  // --- chat --- speech bubble with a tail
+  chat: <path d="M4 5.5h16v10.5H10l-4.5 3.5v-3.5H4z" />,
   star: <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z" />,
   players: <path d="M4 20V6l8-3 8 3v14M9 20v-6h6v6M4 10h16" />,
   speed: <path d="M4 17l6-5-6-5M12 17l6-5-6-5" />,

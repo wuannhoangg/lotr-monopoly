@@ -4,13 +4,20 @@
 import { applyAction, createGame } from "../game/engine";
 import { actorOf, nextAiAction } from "../game/ai";
 import type { Action, AiDifficulty, GameState, PersonalityId, Rng } from "../game/types";
-import type { Transport, TransportRoom } from "./transport";
+import { RoomIdTakenError, type Transport, type TransportRoom } from "./transport";
 import {
   encode,
   decodeRaw,
   isActionShape,
   parseClientMsg,
   SEAT_COUNT,
+  // --- chat ---
+  cleanChatText,
+  parseChatMsg,
+  CHAT_HISTORY,
+  CHAT_MIN_GAP_MS,
+  CHAT_PER_MINUTE,
+  type ChatMessage,
   type ActionError,
   type ClientMsg,
   type SeatKind,
@@ -20,13 +27,15 @@ import {
 import { redactState } from "./redact";
 import { generateRoomCode } from "./code";
 import { NET_TEXT } from "./text";
-import type { LobbySeat, LobbyView } from "./lobbyTypes";
-import { DEFAULT_TIMING, type GameSink, type NetTiming } from "./session";
+import type { ChatEvent, LobbySeat, LobbyView } from "./lobbyTypes";
+import { DEFAULT_TIMING, type GameSink, type HostSnapshot, type NetTiming } from "./session";
 
 /** Race ids 0..4 (see src/game/buffs.ts RACE_ID). */
 const RACE_COUNT = 5;
 /** Messages per peer per second before extra ones are dropped (protocol.ts MAX_MESSAGES_PER_SECOND) */
 const RATE_LIMIT = 20;
+/** A seated peer is treated as lost after this much silence, or four ping intervals if those are longer. */
+const LIVENESS_MS = 12_000;
 
 interface HostSeat {
   kind: SeatKind;
@@ -49,6 +58,13 @@ export interface HostOptions {
   timing?: Partial<NetTiming>;
   /** Room code to use; a random one is generated when omitted */
   code?: string;
+  /** Saves the room after every change; null when the room is closed (reload recovery, see lobbyStore) */
+  persist?: (snap: HostSnapshot | null) => void;
+  /** Re-opens a saved room under its code: seats, tokens, lobby settings and the game come back */
+  restore?: HostSnapshot;
+  // --- chat ---
+  /** Chat lines for this tab's UI: the history once on open, then each new line (its own lines included) */
+  onChat?: (ev: ChatEvent) => void;
 }
 
 export class NetHost {
@@ -67,16 +83,27 @@ export class NetHost {
   private readonly timing: NetTiming;
   private readonly unsubs: (() => void)[] = [];
   private readonly graceTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  /** Last time each peer sent anything (pong answers every ping). A seat silent for LIVENESS_MS is dropped. */
+  private readonly heardAt = new Map<string, number>();
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private readonly rate = new Map<string, { n: number; windowStart: number }>();
   private closed = false;
+  private readonly persistFn: ((snap: HostSnapshot | null) => void) | undefined;
+  // --- chat ---
+  private readonly chatLog: ChatMessage[] = [];
+  private chatSeq = 0;
+  /** Accepted chat times per seat (the last minute), for the rate limit */
+  private readonly chatTimes = new Map<number, number[]>();
+  private readonly onChatFn: ((ev: ChatEvent) => void) | undefined;
 
   private constructor(room: TransportRoom, code: string, opts: HostOptions, hostName: string) {
     this.room = room;
     this.code = code;
     this.view = opts.view;
     this.sink = opts.sink;
+    this.persistFn = opts.persist;
+    this.onChatFn = opts.onChat;
     this.rng = opts.rng ?? Math.random;
     this.timing = { ...DEFAULT_TIMING, ...opts.timing };
     this.seats = Array.from({ length: SEAT_COUNT }, (_, i) => ({
@@ -97,15 +124,18 @@ export class NetHost {
       peerId: room.selfId,
       token: null,
     };
+    if (opts.restore) this.applySnapshot(opts.restore);
   }
 
-  /** Opens a room as host. Resolves once the room is joined and the lobby is published. */
+  /** Opens a room as host. Resolves once the room is joined and the lobby is published. With `restore`, the saved room comes back under its code. */
   static async open(opts: HostOptions): Promise<NetHost> {
-    const code = opts.code ?? generateRoomCode();
+    const code = opts.restore?.code ?? opts.code ?? generateRoomCode();
     let room: TransportRoom;
     try {
-      room = await opts.transport.join(code);
-    } catch {
+      room = await opts.transport.join(code, "host");
+    } catch (e) {
+      // a taken id is the caller's cue to pick another code (lobbyStore retries)
+      if (e instanceof RoomIdTakenError) throw e;
       throw new Error(NET_TEXT.noTransport);
     }
     const h = new NetHost(room, code, opts, opts.name);
@@ -114,14 +144,17 @@ export class NetHost {
     h.unsubs.push(room.onPeerLeave((peer) => h.onPeerLeave(peer)));
     h.pingTimer = setInterval(() => h.pingAll(), h.timing.pingMs);
     h.sink.setDispatch((a) => h.submit(a));
+    if (opts.restore) h.resumeRestored();
+    // --- chat --- the UI gets the history once (a restored room includes its "back" line)
+    h.onChatFn?.({ type: "history", msgs: [...h.chatLog] });
+    // no status here: publishLobby sets status together with the seats (a "lobby" status with no seats crashes the lobby screen)
     h.view({
-      status: "lobby",
       role: "host",
       roomCode: code,
       error: null,
       notice: null,
       mySeat: 0,
-      hostName: opts.name,
+      hostName: h.seats[0].name,
       gameSeats: [],
     });
     h.publishLobby();
@@ -132,10 +165,16 @@ export class NetHost {
     return !this.closed;
   }
 
+  /** The transport room (for voice calls later: its `peer` is set on PeerJS). */
+  get transportRoom(): TransportRoom {
+    return this.room;
+  }
+
   /** Closes the room: every client is told, the transport is left, timers stop. */
   async close(reason: string = NET_TEXT.hostLeft): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.persistFn?.(null);
     for (const seat of this.seats) {
       if (seat.kind === "human" && seat.peerId && seat.peerId !== this.room.selfId) {
         this.room.send(seat.peerId, encode({ v: 1, t: "roomClosed", reason }));
@@ -215,6 +254,7 @@ export class NetHost {
     const seat = this.seats[i];
     if (seat.kind !== "human") return null;
     if (seat.peerId) this.room.send(seat.peerId, encode({ v: 1, t: "kick", reason: NET_TEXT.kicked }));
+    this.systemLine(NET_TEXT.peerLeft(seat.name));
     this.freeSeat(i);
     this.publishLobby();
     return null;
@@ -226,7 +266,9 @@ export class NetHost {
     if (this.started) return NET_TEXT.started;
     const filled = this.seats.map((_, i) => i).filter((i) => this.seats[i].kind !== "open");
     if (filled.length < 2) return NET_TEXT.needTwoPlayers;
-    if (filled.some((i) => this.seats[i].kind === "human" && !this.seats[i].ready)) return NET_TEXT.notAllReady;
+    // a seat held in its lobby grace period (guest's connection lost) blocks the start until it is back or freed
+    if (filled.some((i) => this.seats[i].kind === "human" && (!this.seats[i].ready || !this.seats[i].connected)))
+      return NET_TEXT.notAllReady;
 
     const configs = filled.map((i) => {
       const seat = this.seats[i];
@@ -270,6 +312,7 @@ export class NetHost {
   // ---------------------------------------------------------------- peers
 
   private onPeerJoin(peer: string): void {
+    this.heardAt.set(peer, Date.now());
     // announce the host to the newcomer; the client answers with hello
     this.room.send(peer, encode({ v: 1, t: "hostHello", code: this.code }));
   }
@@ -284,11 +327,13 @@ export class NetHost {
     const i = this.seatOfPeer(peer);
     if (i < 0) return;
     const seat = this.seats[i];
-    if (!this.started) {
+    if (!this.started && intentional) {
+      // the guest chose to leave the lobby: the seat is free at once
       const name = seat.name;
       this.freeSeat(i);
       this.publishLobby();
       this.notifyAll(NET_TEXT.peerLeft(name));
+      this.systemLine(NET_TEXT.peerLeft(name));
       return;
     }
     seat.connected = false;
@@ -297,9 +342,9 @@ export class NetHost {
       this.graceExpired(i);
       return;
     }
+    // a lost connection (in the lobby or in a game) keeps the seat for the grace period: a reload or a flaky link comes back
     this.notifyAll(NET_TEXT.peerLost(seat.name));
-    const timer = setTimeout(() => this.graceExpired(i), this.timing.graceMs);
-    this.graceTimers.set(i, timer);
+    this.startGrace(i);
     this.publishLobby();
   }
 
@@ -308,12 +353,22 @@ export class NetHost {
     this.graceTimers.delete(i);
     const seat = this.seats[i];
     if (seat.connected) return;
+    if (!this.started) {
+      // a lobby seat whose guest did not come back: free again
+      const name = seat.name;
+      this.freeSeat(i);
+      this.publishLobby();
+      this.notifyAll(NET_TEXT.peerLeft(name));
+      this.systemLine(NET_TEXT.peerLeft(name));
+      return;
+    }
     seat.kind = "ai";
     seat.token = null;
     seat.ready = true;
     const pid = this.gameSeats.indexOf(i);
     if (this.game && pid >= 0) this.game.players[pid].isAI = true;
     this.notifyAll(NET_TEXT.peerAi(seat.name));
+    this.systemLine(NET_TEXT.peerAi(seat.name));
     if (this.game) {
       this.sink.apply(redactState(this.game, this.gameSeats.indexOf(0)));
       this.broadcastState();
@@ -324,6 +379,7 @@ export class NetHost {
 
   private onMessage(from: string, raw: unknown): void {
     if (this.closed) return;
+    this.heardAt.set(from, Date.now());
     if (!this.allowMessage(from)) {
       // over the rate limit: an action still gets an answer, so the client never waits forever
       const d = decodeRaw(raw);
@@ -339,7 +395,11 @@ export class NetHost {
       return;
     }
     const i = this.seatOfPeer(from);
-    if (i < 0) return; // not joined: ignore everything else
+    if (i < 0) {
+      // not seated (its seat was dropped while the link lived on): say hello again, so the guest can reclaim it by token
+      this.room.send(from, encode({ v: 1, t: "hostHello", code: this.code }));
+      return;
+    }
     switch (msg.t) {
       case "seat":
         this.onSeat(i, msg);
@@ -349,6 +409,10 @@ export class NetHost {
         break;
       case "leave":
         this.dropPeer(from, true);
+        break;
+      // --- chat ---
+      case "chat":
+        this.acceptChat(i, from, msg.text);
         break;
       case "pong":
         break;
@@ -363,10 +427,10 @@ export class NetHost {
       this.room.send(peer, encode({ v: 1, t: "welcome", seat: already, token: seat.token!, lobby: this.publicLobby() }));
       return;
     }
-    // reconnect: a known token whose seat is in its grace period gets the seat back
-    // only a seat that is waiting in its grace period can be reclaimed; a live seat never changes hands
+    // reconnect: a known token gets its seat back. The token is secret and only its own tab has it, so a seat
+    // still marked connected to an old peer (the tab reloaded before the old link was noticed) is taken over too.
     if (msg.token) {
-      const i = this.seats.findIndex((seat) => seat.token === msg.token && seat.kind === "human" && !seat.connected);
+      const i = this.seats.findIndex((seat) => seat.token === msg.token && seat.kind === "human");
       if (i >= 0) {
         const seat = this.seats[i];
         const timer = this.graceTimers.get(i);
@@ -377,6 +441,7 @@ export class NetHost {
         seat.connected = true;
         seat.peerId = peer;
         this.room.send(peer, encode({ v: 1, t: "welcome", seat: i, token: seat.token!, lobby: this.publicLobby() }));
+        this.sendChatHistory(peer);
         if (this.started && this.game) {
           // events are cleared: the rejoining seat gets the position, not a replay of the last action's FX and stats
           const snap = { ...redactState(this.game, this.gameSeats.indexOf(i)), events: [] };
@@ -405,7 +470,9 @@ export class NetHost {
     seat.peerId = peer;
     seat.token = randomToken();
     this.room.send(peer, encode({ v: 1, t: "welcome", seat: i, token: seat.token, lobby: this.publicLobby() }));
+    this.sendChatHistory(peer);
     this.notifyAll(`${seat.name} đã vào phòng.`, peer);
+    this.systemLine(`${seat.name} đã vào phòng.`);
     this.publishLobby();
   }
 
@@ -464,6 +531,7 @@ export class NetHost {
   private commit(next: GameState): void {
     this.game = next;
     this.rev += 1;
+    this.persist();
     this.sink.apply(redactState(next, this.gameSeats.indexOf(0)));
     this.broadcastState();
     this.scheduleAi(this.timing.aiDelayMs);
@@ -506,11 +574,17 @@ export class NetHost {
   }
 
   private pingAll(): void {
+    const now = Date.now();
+    const limit = Math.max(LIVENESS_MS, this.timing.pingMs * 4);
     for (let i = 1; i < SEAT_COUNT; i++) {
       const seat = this.seats[i];
-      if (seat.kind === "human" && seat.connected && seat.peerId) {
-        this.room.send(seat.peerId, encode({ v: 1, t: "ping", ts: Date.now() }));
+      if (seat.kind !== "human" || !seat.connected || !seat.peerId) continue;
+      // a closed tab whose connection never reported a close: the seat is dropped like a lost link (grace starts)
+      if (now - (this.heardAt.get(seat.peerId) ?? now) > limit) {
+        this.dropPeer(seat.peerId, false);
+        continue;
       }
+      this.room.send(seat.peerId, encode({ v: 1, t: "ping", ts: now }));
     }
   }
 
@@ -545,6 +619,7 @@ export class NetHost {
       gameSeats: [...this.gameSeats],
       status: this.started ? "playing" : "lobby",
     });
+    this.persist();
   }
 
   private notifyAll(text: string, except?: string): void {
@@ -557,6 +632,86 @@ export class NetHost {
     this.view({ notice: text });
   }
 
+  // ---------------------------------------------------------------- reload recovery
+
+  /** Takes the saved room over. Every human starts disconnected: they reclaim their seats by token. */
+  private applySnapshot(s: HostSnapshot): void {
+    this.difficulty = s.difficulty;
+    s.seats.forEach((seat, i) => {
+      if (i === 0) return; // the host seat is set up in the constructor
+      this.seats[i] = {
+        kind: seat.kind,
+        name: seat.name,
+        race: seat.race,
+        personality: seat.personality,
+        difficulty: seat.difficulty,
+        ready: seat.ready,
+        connected: false,
+        peerId: null,
+        token: seat.kind === "human" ? seat.token : null,
+      };
+    });
+    this.seats[0].name = s.hostName;
+    this.started = s.started;
+    this.gameSeats = [...s.gameSeats];
+    this.rev = s.rev;
+    this.game = s.game;
+    // --- chat ---
+    this.chatLog.push(...(s.chat ?? []).map((m) => parseChatMsg(m)).filter((m): m is ChatMessage => m !== null).slice(-CHAT_HISTORY));
+    this.chatSeq = Math.max(s.chatSeq ?? 0, ...this.chatLog.map((m) => m.id));
+  }
+
+  /** After a reload: a started game goes back into the store, and every human seat gets its grace period. */
+  private resumeRestored(): void {
+    if (this.started && this.game) {
+      this.sink.setMode("host");
+      this.sink.start(
+        redactState(this.game, this.gameSeats.indexOf(0)),
+        this.gameSeats.map((i) => this.seats[i].race),
+      );
+    }
+    for (let i = 1; i < SEAT_COUNT; i++) {
+      if (this.seats[i].kind === "human") this.startGrace(i);
+    }
+    if (this.started) this.scheduleAi(this.timing.aiDelayMs);
+    this.systemLine(NET_TEXT.hostBack);
+  }
+
+  /** Hands the room state to lobbyStore (saved to sessionStorage there). Called after every change. */
+  private persist(): void {
+    if (this.closed || !this.persistFn) return;
+    this.persistFn({
+      v: 1,
+      code: this.code,
+      hostName: this.seats[0].name,
+      difficulty: this.difficulty,
+      seats: this.seats.map((s) => ({
+        kind: s.kind,
+        name: s.name,
+        race: s.race,
+        personality: s.personality,
+        difficulty: s.difficulty,
+        ready: s.ready,
+        token: s.token,
+      })),
+      started: this.started,
+      gameSeats: [...this.gameSeats],
+      rev: this.rev,
+      game: this.game,
+      chat: [...this.chatLog],
+      chatSeq: this.chatSeq,
+    });
+  }
+
+  private startGrace(i: number): void {
+    const old = this.graceTimers.get(i);
+    if (old) clearTimeout(old);
+    this.graceTimers.set(
+      i,
+      setTimeout(() => this.graceExpired(i), this.timing.graceMs),
+    );
+  }
+
   // ---------------------------------------------------------------- small helpers
 
   private seatOfPeer(peer: string): number {
@@ -564,6 +719,11 @@ export class NetHost {
   }
 
   private freeSeat(i: number): void {
+    const timer = this.graceTimers.get(i);
+    if (timer) {
+      clearTimeout(timer);
+      this.graceTimers.delete(i);
+    }
     const seat = this.seats[i];
     seat.kind = "open";
     seat.name = `Ghế ${i + 1}`;
@@ -581,6 +741,71 @@ export class NetHost {
   private freeRace(exceptSeat: number): number {
     for (let r = 0; r < RACE_COUNT; r++) if (this.raceFree(r, exceptSeat)) return r;
     return 0;
+  }
+
+  // --- chat ---
+
+  /** The host's own chat line: the same checks and broadcast as a guest's line. */
+  /** False only when the room is already closed. */
+  sendChat(text: string): boolean {
+    if (this.closed) return false;
+    this.acceptChat(0, null, text);
+    return true;
+  }
+
+  /**
+   * Checks a chat line from a seated peer (peer is null for the host's own seat). Empty lines are ignored, long ones and
+   * lines sent too fast get a private system line back. Accepted lines go to everyone, the sender included.
+   */
+  private acceptChat(seat: number, peer: string | null, raw: string): void {
+    const res = cleanChatText(raw);
+    if (!res.ok) {
+      if (res.reason === "tooLong") this.privateChat(peer, NET_TEXT.chatTooLong);
+      return;
+    }
+    const now = Date.now();
+    const recent = (this.chatTimes.get(seat) ?? []).filter((t) => now - t < 60_000);
+    const last = recent[recent.length - 1];
+    if ((last !== undefined && now - last < CHAT_MIN_GAP_MS) || recent.length >= CHAT_PER_MINUTE) {
+      this.chatTimes.set(seat, recent);
+      this.privateChat(peer, NET_TEXT.chatRateLimited);
+      return;
+    }
+    recent.push(now);
+    this.chatTimes.set(seat, recent);
+    this.addChat("chat", seat, this.seats[seat].name, res.text);
+  }
+
+  /** A system line for everyone in the room (join, leave, AI takeover, host back). */
+  private systemLine(text: string): void {
+    this.addChat("system", null, NET_TEXT.chatSystem, text);
+  }
+
+  /** Keeps a line in the history and sends it to every connected guest and to this tab. */
+  private addChat(kind: ChatMessage["kind"], seat: number | null, name: string, text: string): void {
+    if (this.closed) return;
+    this.chatSeq += 1;
+    const msg: ChatMessage = { id: this.chatSeq, seat, name, text, ts: Date.now(), kind };
+    this.chatLog.push(msg);
+    if (this.chatLog.length > CHAT_HISTORY) this.chatLog.splice(0, this.chatLog.length - CHAT_HISTORY);
+    for (let i = 1; i < SEAT_COUNT; i++) {
+      const s = this.seats[i];
+      if (s.kind === "human" && s.connected && s.peerId) this.room.send(s.peerId, encode({ v: 1, t: "chatMsg", msg }));
+    }
+    this.onChatFn?.({ type: "msg", msg });
+    this.persist();
+  }
+
+  /** A system line for one peer only (rate limit, too long). Not kept in the history. The host's own tab gets it locally. */
+  private privateChat(peer: string | null, text: string): void {
+    const msg: ChatMessage = { id: 0, seat: null, name: NET_TEXT.chatSystem, text, ts: Date.now(), kind: "system" };
+    if (peer) this.room.send(peer, encode({ v: 1, t: "chatMsg", msg }));
+    else this.onChatFn?.({ type: "msg", msg });
+  }
+
+  /** The recent chat for one guest (sent after welcome, so it replaces whatever the guest had). */
+  private sendChatHistory(peer: string): void {
+    this.room.send(peer, encode({ v: 1, t: "chatHistory", msgs: [...this.chatLog] }));
   }
 
   /** Per-peer rate limit. Extra messages are dropped. */

@@ -1,9 +1,12 @@
-// Primary transport: Trystero with the Nostr strategy (WebRTC data channels; public Nostr relays only do signalling).
+// Fallback transport (?net=trystero): Trystero with the Nostr strategy (WebRTC data channels; public Nostr relays only do signalling).
 // Verified API (trystero 0.27.0): joinRoom({appId}, roomId) -> room; room.makeAction(ns) -> {send, onMessage};
 // room.onPeerJoin / onPeerLeave / onError / leave; room.getSelf() -> {peerId}.
 // Optional TURN from build-time env (public in the bundle; see DESIGN-MULTIPLAYER.md section 12).
 import { joinRoom } from "trystero";
 import type { Transport, TransportRoom, Unsub } from "../transport";
+import { turnFromEnv } from "../ice";
+
+export { turnFromEnv };
 
 export const TRYSTERO_APP_ID = "middle-earth-monopoly-v1";
 const ACTION_NAME = "mm1";
@@ -19,17 +22,6 @@ export const PINNED_RELAY_URLS = [
   "wss://no.str.cr",
 ];
 export const PINNED_RELAY_REDUNDANCY = 3;
-
-/** TURN servers from VITE_TURN_URLS (comma separated), with VITE_TURN_USER / VITE_TURN_CRED. Empty = none. */
-export function turnFromEnv(): { urls: string[]; username?: string; credential?: string }[] | undefined {
-  const env = import.meta.env as Record<string, string | undefined>;
-  const urls = (env.VITE_TURN_URLS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (urls.length === 0) return undefined;
-  return [{ urls, username: env.VITE_TURN_USER || undefined, credential: env.VITE_TURN_CRED || undefined }];
-}
 
 export function createTrysteroTransport(
   opts: { turnConfig?: { urls: string | string[]; username?: string; credential?: string }[] } = {},

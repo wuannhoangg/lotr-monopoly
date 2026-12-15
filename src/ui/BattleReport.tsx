@@ -10,6 +10,7 @@ import { S } from "./strings";
 import { Corners } from "./Ornaments";
 import { PowerBars, SquadList } from "./WarCommon";
 import { squadText } from "./warLogic";
+import { isTypingTarget } from "./keyGuard";
 
 /** Khoảng nghỉ (ms) sau khi cinematic kết thúc trước khi hiện báo cáo */
 const REPORT_DELAY_MS = 400;
@@ -46,6 +47,7 @@ export function BattleReport() {
   useEffect(() => {
     if (!report) return;
     const onKey = (e: KeyboardEvent) => {
+      if (isTypingTarget(e)) return;
       if (e.key === "Escape") setReport(null);
     };
     window.addEventListener("keydown", onKey);

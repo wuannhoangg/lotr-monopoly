@@ -23,13 +23,15 @@ import type { GameState, TradeOffer } from "../game/types";
 import { squadsTotal } from "../game/units";
 import { DECK_INFO, S, money } from "./strings";
 import { Corners } from "./Ornaments";
+import { useFxSettled } from "./useFxSettled";
 
 // ---------------------------------------------------------------- Mua đất
 
 export function BuyModal() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
-  if (!game || game.pending?.type !== "buy") return null;
+  const ready = useFxSettled(game?.pending?.type === "buy");
+  if (!game || game.pending?.type !== "buy" || !ready) return null;
   const cur = currentPlayer(game);
   if (cur.isAI) return null;
   const t = tileAt(game.pending.tile);
@@ -63,7 +65,8 @@ export function BuyModal() {
 export function AuctionModal() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
-  if (!game || game.pending?.type !== "auction") return null;
+  const ready = useFxSettled(game?.pending?.type === "auction");
+  if (!game || game.pending?.type !== "auction" || !ready) return null;
   const a = game.pending;
   const t = tileAt(a.tile);
   const turnPlayer = game.players[a.turn];

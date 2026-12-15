@@ -126,7 +126,7 @@ function runEventInner(q: Queued, play: (q: Queued) => number | Playing): Run {
     showToast(t.text, t.color, 500);
     return 0.35;
   }
-  const f = speedMultiplier(); // UI agent: duration divisor follows the Settings speed (0.6x-2.5x)
+  const f = speedMultiplier(); // duration divisor follows the Settings speed (0.4x-1.6x)
   const battle = ev.type === "battle";
   if (!battle && !q.human && aiBudget <= 0) {
     // the AI turn already spent its FX time: merge into a toast

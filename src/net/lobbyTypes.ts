@@ -1,6 +1,6 @@
 // Types shared by lobbyStore (UI-facing), host.ts and client.ts. No runtime imports (avoids import cycles).
 import type { AiDifficulty, PersonalityId } from "../game/types";
-import type { SeatKind } from "./protocol";
+import type { ChatMessage, SeatKind } from "./protocol";
 
 export type { SeatKind };
 
@@ -43,3 +43,7 @@ export interface LobbyView {
   /** Round-trip ms to the host (client only, from ping/pong) */
   ping?: number;
 }
+
+// --- chat ---
+/** Chat events from a net session to lobbyStore: a history replaces the list, a line is appended. */
+export type ChatEvent = { type: "history"; msgs: ChatMessage[] } | { type: "msg"; msg: ChatMessage };

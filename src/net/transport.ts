@@ -1,11 +1,37 @@
 // Transport abstraction: one room per room code. Messages are text (JSON, see protocol.ts).
-// Implementations: transports/trystero.ts (WebRTC, Nostr signalling) and transports/loopback.ts (tests).
+// Implementations: transports/peerjs.ts (default: PeerJS broker + WebRTC data), transports/trystero.ts
+// (fallback: Nostr signalling + WebRTC) and transports/loopback.ts (tests).
+import type { Peer } from "peerjs";
 
 export type Unsub = () => void;
+
+/** The host's room id is already registered on the signalling broker: the host picks another code. */
+export class RoomIdTakenError extends Error {
+  constructor() {
+    super("room id taken");
+    this.name = "RoomIdTakenError";
+  }
+}
+
+/** No host answers under this room code (the guest's join failed fast). The UI text is built by the caller. */
+export class RoomNotFoundError extends Error {
+  constructor() {
+    super("room not found");
+    this.name = "RoomNotFoundError";
+  }
+}
+
+/** "host" creates the room under `roomId`; "guest" joins an existing one. */
+export type TransportRole = "host" | "guest";
 
 export interface TransportRoom {
   /** This peer's id in the room (stable while connected). */
   readonly selfId: string;
+  /**
+   * The raw PeerJS peer, only on the PeerJS transport (for voice calls later). Undefined on other transports.
+   * Do not use it for game messages: those go through send/onMessage.
+   */
+  readonly peer?: Peer;
   /** Sends text to one peer, or to every other peer when `to` is null. Failures are reported via onError. */
   send(to: string | null, data: string): void;
   onMessage(handler: (from: string, data: string) => void): Unsub;
@@ -18,6 +44,9 @@ export interface TransportRoom {
 
 export interface Transport {
   readonly name: string;
-  /** Joins the room `roomId`. Resolves once the local side can send. Rejects if the transport cannot start. */
-  join(roomId: string): Promise<TransportRoom>;
+  /**
+   * Joins the room `roomId` in the given role. Resolves once the local side can send.
+   * Rejects with RoomIdTakenError (host, id taken), RoomNotFoundError (guest, no host) or a plain Error.
+   */
+  join(roomId: string, role: TransportRole): Promise<TransportRoom>;
 }

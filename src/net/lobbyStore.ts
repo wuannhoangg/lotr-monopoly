@@ -5,15 +5,27 @@ import { useStore, type NetMode } from "../store";
 import { actorOf } from "../game/ai";
 import type { GameState } from "../game/types";
 import { createTrysteroTransport } from "./transports/trystero";
-import type { Transport } from "./transport";
+import { createPeerJsTransport } from "./transports/peerjs";
+import { RoomIdTakenError, type Transport, type TransportRoom } from "./transport";
 import { NetHost } from "./host";
-import { NetClient } from "./client";
-import { forbiddenRoomCodeChars, isValidRoomCode, normalizeRoomCode } from "./code";
-import type { GameSink } from "./session";
+import { JOIN_CANCELLED, NetClient } from "./client";
+import { forbiddenRoomCodeChars, generateRoomCode, isValidRoomCode, normalizeRoomCode } from "./code";
+import {
+  clearHostSnapshot,
+  clearRejoin,
+  loadAnyRejoin,
+  loadHostSnapshot,
+  saveHostSnapshot,
+  type GameSink,
+  type HostSnapshot,
+} from "./session";
 import { NET_TEXT } from "./text";
-import type { LobbyView } from "./lobbyTypes";
+import type { ChatEvent, LobbyView } from "./lobbyTypes";
+// --- chat ---
+import { CHAT_HISTORY, type ChatMessage } from "./protocol";
 
 export type { LobbySeat, LobbySettings, LobbyStatus, LobbyRole, LobbyView, SeatKind } from "./lobbyTypes";
+export type { ChatMessage };
 export { formatRoomCode, forbiddenRoomCodeChars, generateRoomCode, isValidRoomCode, joinHash, normalizeRoomCode, parseJoinHash } from "./code";
 export type { NetMode };
 
@@ -22,6 +34,8 @@ export interface LobbyStore extends LobbyView {
   createRoom: (name: string) => Promise<void>;
   /** Joins by room code (any case, dashes and spaces are ignored). Resolves when seated, or sets `error`. */
   joinRoom: (code: string, name: string) => Promise<void>;
+  /** Cancels a join in progress (the player pressed Hủy). Back to idle with no error. */
+  cancelJoin: () => void;
   /** Leaves the room (host: closes it for everyone). Back to idle. */
   leaveRoom: () => Promise<void>;
   /** My name and/or race in the lobby (host: own seat; client: sent to the host). */
@@ -40,6 +54,18 @@ export interface LobbyStore extends LobbyView {
   dismissNotice: () => void;
   /** Back to idle after "closed" or "error". */
   clearError: () => void;
+  // --- chat ---
+  /** Room chat, oldest first (at most CHAT_HISTORY lines). Cleared when the room is left or closed. */
+  chat: ChatMessage[];
+  /** Lines that arrived while the chat was not visible. Own lines do not count. markChatRead() resets it. */
+  chatUnread: number;
+  /**
+   * Sends a chat line (the host applies it to its own room at once). Refusals come back as chat lines.
+   * False when the line could not be sent (not welcomed by the host yet, or no room): the caller keeps the text.
+   */
+  sendChat: (text: string) => boolean;
+  /** The chat is on screen: the unread count goes to 0. */
+  markChatRead: () => void;
 }
 
 const idleView: LobbyView = {
@@ -55,16 +81,105 @@ const idleView: LobbyView = {
   gameSeats: [],
 };
 
-let transport: Transport = createTrysteroTransport();
+// --- chat --- chat state of a room that is not open (what a left or closed room resets to)
+const CHAT_EMPTY = { chat: [] as ChatMessage[], chatUnread: 0 };
+
+/** Room creation tries this many codes when the broker says a code is taken. */
+const MAX_ROOM_CODE_TRIES = 5;
+
+/**
+ * Default: PeerJS. `?net=trystero` in the URL (or localStorage "mm.net" = "trystero") selects the Nostr fallback.
+ * Storage or location can be blocked (private window): then the default applies.
+ */
+function defaultTransport(): Transport {
+  let choice: string | null = null;
+  try {
+    choice = new URLSearchParams(globalThis.location?.search ?? "").get("net") ?? globalThis.localStorage?.getItem("mm.net") ?? null;
+  } catch {
+    choice = null;
+  }
+  return choice === "trystero" ? createTrysteroTransport() : createPeerJsTransport();
+}
+
+let transport: Transport = defaultTransport();
 let host: NetHost | null = null;
 let client: NetClient | null = null;
 
-/** Test or debug hook: replace the transport (the default is Trystero over Nostr). */
+/** Test or debug hook: replace the transport (the default is PeerJS, see defaultTransport). */
 export function setTransport(t: Transport): void {
   transport = t;
 }
 
-const view = (patch: Partial<LobbyView>) => useLobby.setState(patch);
+/** The live transport room of this browser (host or guest), or null outside a room. For voice calls and tools. */
+export function currentTransportRoom(): TransportRoom | null {
+  return host?.transportRoom ?? client?.transportRoom ?? null;
+}
+
+/** Saves the host's room in this tab (sessionStorage) after every change; null clears it. */
+function persistHost(snap: HostSnapshot | null): void {
+  if (snap) saveHostSnapshot(snap);
+  else clearHostSnapshot();
+}
+
+const RESUME_TIMEOUT_MS = 20_000;
+const RESUME_RETRY_MS = 1_500;
+let resuming = false;
+
+/** What this tab can resume after a reload: a host room, or a guest seat (rejoined with its token). */
+export function savedRoomHint(): { role: "host" | "guest"; code: string } | null {
+  const h = loadHostSnapshot();
+  if (h) return { role: "host", code: h.code };
+  const g = loadAnyRejoin();
+  return g ? { role: "guest", code: g.code } : null;
+}
+
+/**
+ * Re-opens this tab's saved host room after a reload: same code, same seats, same game. Guests reclaim their
+ * seats by token when they reconnect. The old page may still hold the id for a moment, so the open is retried
+ * for RESUME_TIMEOUT_MS. If it still fails, the saved room is dropped and the closed screen says why.
+ */
+export async function resumeSavedHost(): Promise<void> {
+  const snap = loadHostSnapshot();
+  if (!snap || host || client || resuming) return;
+  resuming = true;
+  useLobby.setState({ ...idleView, status: "creating", role: "host", roomCode: snap.code });
+  const deadline = Date.now() + RESUME_TIMEOUT_MS;
+  try {
+    for (;;) {
+      try {
+        host = await NetHost.open({ view, sink, transport, name: snap.hostName, code: snap.code, restore: snap, persist: persistHost, onChat: applyChat });
+        return;
+      } catch (e) {
+        if (Date.now() >= deadline) throw new Error(e instanceof RoomIdTakenError ? NET_TEXT.resumeFailed(snap.code) : messageOf(e));
+        await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
+      }
+    }
+  } catch (e) {
+    clearHostSnapshot();
+    sink.reset();
+    useLobby.setState({ ...idleView, status: "closed", error: messageOf(e) });
+  } finally {
+    resuming = false;
+  }
+}
+
+/**
+ * Opens a room under a fresh code. When the broker reports the code as taken, another code is tried
+ * (up to MAX_ROOM_CODE_TRIES). Any other failure is final.
+ */
+async function openHostWithFreshCode(name: string): Promise<NetHost> {
+  for (let attempt = 1; attempt <= MAX_ROOM_CODE_TRIES; attempt++) {
+    try {
+      return await NetHost.open({ view, sink, transport, name, code: generateRoomCode(), persist: persistHost, onChat: applyChat });
+    } catch (e) {
+      if (!(e instanceof RoomIdTakenError)) throw e;
+    }
+  }
+  throw new Error(NET_TEXT.noTransport);
+}
+
+// --- chat --- a closed room forgets its chat
+const view = (patch: Partial<LobbyView>) => useLobby.setState(patch.status === "closed" ? { ...patch, ...CHAT_EMPTY } : patch);
 
 /** The game store as seen by the net sessions. */
 const sink: GameSink = {
@@ -82,6 +197,8 @@ const sink: GameSink = {
 };
 
 let joinInFlight: Promise<void> | null = null;
+/** Cancels the join attempt in progress (see cancelJoin) */
+let joinAbort: AbortController | null = null;
 let joinInFlightCode: string | null = null;
 
 async function doJoin(c: string, name: string): Promise<void> {
@@ -94,21 +211,39 @@ async function doJoin(c: string, name: string): Promise<void> {
   }
   await st.leaveRoom();
   useLobby.setState({ status: "joining", error: null, notice: null, roomCode: c, role: "client" });
+  const ctrl = new AbortController();
+  joinAbort = ctrl;
   try {
-    client = await NetClient.open({ view, sink, transport, code: c, name: name.trim().slice(0, 24) || "Người chơi" });
+    client = await NetClient.open({
+      view,
+      sink,
+      transport,
+      code: c,
+      name: name.trim().slice(0, 24) || "Người chơi",
+      signal: ctrl.signal,
+      onChat: applyChat,
+    });
   } catch (e) {
-    useLobby.setState({ status: "error", error: messageOf(e), roomCode: null, role: null });
+    if (e instanceof Error && e.message === JOIN_CANCELLED) {
+      useLobby.setState({ status: "idle", error: null, roomCode: null, role: null });
+    } else {
+      clearRejoin(); // the room could not be reached: a saved seat in it is not resumed
+      useLobby.setState({ status: "error", error: messageOf(e), roomCode: null, role: null });
+    }
+  } finally {
+    if (joinAbort === ctrl) joinAbort = null;
   }
 }
 
 export const useLobby = create<LobbyStore>((set, get) => ({
   ...idleView,
+  ...CHAT_EMPTY,
 
   createRoom: async (name) => {
     await get().leaveRoom();
     set({ status: "creating", error: null, notice: null, role: "host" });
     try {
-      host = await NetHost.open({ view, sink, transport, name: name.trim().slice(0, 24) || "Chủ phòng" });
+      host = await openHostWithFreshCode(name.trim().slice(0, 24) || "Chủ phòng");
     } catch (e) {
       set({ status: "error", error: messageOf(e), role: null });
     }
@@ -131,16 +266,22 @@ export const useLobby = create<LobbyStore>((set, get) => ({
     return p;
   },
 
+  cancelJoin: () => {
+    joinAbort?.abort();
+  },
+
   leaveRoom: async () => {
     const h = host;
     const c = client;
     host = null;
     client = null;
+    // The seats go at once: a screen still drawing the room must not read seats while the room closes
+    set({ ...idleView, ...CHAT_EMPTY });
     if (h) await h.close();
     if (c) await c.leave();
     // whatever happened, the game store goes back to local so a new game is never blocked
     sink.reset();
-    set({ ...idleView });
+    set({ ...idleView, ...CHAT_EMPTY });
   },
 
   setMySeatInfo: (patch) => {
@@ -175,8 +316,32 @@ export const useLobby = create<LobbyStore>((set, get) => ({
 
   dismissNotice: () => set({ notice: null }),
 
-  clearError: () => set({ ...idleView }),
+  clearError: () => set({ ...idleView, ...CHAT_EMPTY }),
+
+  // --- chat ---
+  sendChat: (text) => {
+    if (host) return host.sendChat(text);
+    return client?.sendChat(text) ?? false;
+  },
+
+  markChatRead: () => set({ chatUnread: 0 }),
 }));
+
+// --- chat ---
+/**
+ * A line from a net session. A history replaces the list and is not unread (a reload brings the old lines back).
+ * A new line counts as unread unless it came from my own seat.
+ */
+function applyChat(ev: ChatEvent): void {
+  if (ev.type === "history") {
+    useLobby.setState({ chat: ev.msgs.slice(-CHAT_HISTORY) });
+    return;
+  }
+  useLobby.setState((s) => ({
+    chat: [...s.chat, ev.msg].slice(-CHAT_HISTORY),
+    chatUnread: s.chatUnread + (ev.msg.seat !== null && ev.msg.seat === s.mySeat ? 0 : 1),
+  }));
+}
 
 function messageOf(e: unknown): string {
   return e instanceof Error && e.message ? e.message : NET_TEXT.noTransport;

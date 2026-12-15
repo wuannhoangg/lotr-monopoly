@@ -1,27 +1,28 @@
-// FX speed: how fast movement and cinematics play. Chosen in Settings: Chậm 0.6x · Thường 1x (default) · Nhanh 1.6x ·
-// Rất nhanh 2.5x · Tắt (no cinematics, toasts only, pieces teleport-hop). The choice persists in localStorage (wrapped:
+// FX speed: how fast movement and cinematics play. Chosen in Settings: Chậm 0.4x · Thường 0.6x (default) · Nhanh 1x ·
+// Rất nhanh 1.6x · Tắt (no cinematics, toasts only, pieces teleport-hop). Thường is the old "Chậm" tier (full cinematics,
+// same caps); the old 1x/1.6x/2.5x presets moved one rank up. The choice persists in localStorage (wrapped:
 // storage may be blocked). Movement hops and cinematic durations divide by the multiplier (see moveDur / hopSeconds).
 import { useSyncExternalStore } from "react";
 import type { GameEvent, GameState } from "../game/types";
 
 export type FxSpeedSetting = "slow" | "normal" | "fast" | "vfast" | "off";
-/** Cinematic tier used by the FX director for caps: 0 off, 1 fast (>= 1.6x), 2 normal, 3 slow (< 1x). */
+/** Cinematic tier used by the FX director for caps: 0 off, 1 fast (>= 1.6x), 2 normal (>= 1x), 3 slow (< 1x: Chậm and Thường). */
 export type FxSpeedLevel = 0 | 1 | 2 | 3;
 
 export const SPEED_OPTIONS: readonly { id: FxSpeedSetting; label: string; mult: number }[] = [
-  { id: "slow", label: "Chậm", mult: 0.6 },
-  { id: "normal", label: "Thường", mult: 1 },
-  { id: "fast", label: "Nhanh", mult: 1.6 },
-  { id: "vfast", label: "Rất nhanh", mult: 2.5 },
+  { id: "slow", label: "Chậm", mult: 0.4 },
+  { id: "normal", label: "Thường", mult: 0.6 },
+  { id: "fast", label: "Nhanh", mult: 1 },
+  { id: "vfast", label: "Rất nhanh", mult: 1.6 },
   { id: "off", label: "Tắt", mult: 0 },
 ];
 
 /** Speed multiplier per setting (0 = off). */
 export const SPEED_MULT: Record<FxSpeedSetting, number> = {
-  slow: 0.6,
-  normal: 1,
-  fast: 1.6,
-  vfast: 2.5,
+  slow: 0.4,
+  normal: 0.6,
+  fast: 1,
+  vfast: 1.6,
   off: 0,
 };
 
@@ -33,7 +34,8 @@ const BASE_HOP_S = 0.25;
 /** Hop duration when speed is off (pieces still need a short move so the game state reads in order). */
 const OFF_HOP_S = 0.04;
 
-const KEY = "middle-earth-monopoly:fxspeed-v2";
+// v3: presets moved one rank (Thường is 0.6x now); a v2 choice would otherwise map to a different speed
+const KEY = "middle-earth-monopoly:fxspeed-v3";
 const DEFAULT: FxSpeedSetting = "normal";
 const listeners = new Set<() => void>();
 

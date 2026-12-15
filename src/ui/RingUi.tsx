@@ -1,5 +1,6 @@
 // Chiếc Nhẫn: băng nhiệm vụ Orodruin và vị trí Nazgûl, hộp thoại tranh đoạt Nhẫn, nút hủy Nhẫn.
 import { useStore } from "../store";
+import { useFxSettled } from "./useFxSettled";
 import { currentPlayer } from "../game/engine";
 import { ORODRUIN_TILE } from "../game/balance";
 import { tileAt } from "../game/board";
@@ -32,7 +33,8 @@ export function RingDuelModal() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
   const pd = game?.pending;
-  if (!game || !pd || pd.type !== "ringDuel") return null;
+  const ready = useFxSettled(pd?.type === "ringDuel");
+  if (!game || !pd || pd.type !== "ringDuel" || !ready) return null;
   const cur = currentPlayer(game);
   if (cur.isAI) return null;
   const bearer = game.players[pd.bearer];
