@@ -152,6 +152,9 @@
   }
   /* the board: pinch and drag belong to the camera, never to the page */
   .app canvas {
+    /* no focus or tap outline around the 3D board (QA: thin box lines were reported on a phone) */
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
     touch-action: none;
     -webkit-user-select: none;
     user-select: none;
@@ -498,5 +501,242 @@
   }
   .action-btn .action-label {
     line-height: 1;
+  }
+}
+
+/* QA: the iOS "add to home screen" hint is a bottom bar that covered the setup screen's start button (KHỞI HÀNH) and the
+   other bottom controls on a landscape phone. It stays in portrait (where the rotate overlay comes first). */
+@media (max-height: 500px) and (orientation: landscape) {
+  .phone-ios-hint {
+    display: none;
+  }
+}
+
+/* Phone landscape, round 4: the open chronicle sits left of the action rail (never over it); the card toast is
+   centred and scrolls inside the screen; the world-event banner and narrator caption are one thin line each. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .wu-rail .log-panel:not(.collapsed) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 44px;
+    width: 200px;
+    max-height: none;
+  }
+  .wu-rail.has-dock .log-panel {
+    position: static;
+  }
+
+  /* the card toast: index.css gives .drawn-card.toast-card left / bottom / width (higher specificity), so the toast
+     selector is used here; the margin-left centring then lands on the board's middle (QA: it was off the left edge) */
+  .drawn-card.toast-card {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    top: calc(44px + var(--sat));
+    width: min(250px, 42vw);
+    margin-left: calc(-1 * min(125px, 21vw));
+    max-height: calc(100dvh - 56px - var(--sab));
+    overflow-y: auto;
+    padding: 8px 10px 8px;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  /* the world-event splash (src/fx/wfDom.ts: an inline-styled title at top 16%, 26 px) sat over the board's top row;
+     the turn-bar banner above already names the event, so the splash is hidden on a phone in landscape */
+  div[style*="top: 16%"] {
+    display: none;
+  }
+  .hud-stack .world-banner {
+    font-size: 11px;
+    padding: 2px 10px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+  .hud-stack .world-banner-left,
+  .hud-stack .world-banner b {
+    font-size: 11px;
+  }
+  .hud-stack .world-banner-icon {
+    font-size: 12px;
+  }
+  /* the caption is one thin line under the board frame; top:auto stops the box stretching over the middle of the board */
+  .narrator-caption {
+    top: auto;
+    bottom: calc(4px + var(--sab));
+    pointer-events: none;
+    font-size: 12px;
+    line-height: 1.25;
+    padding: 3px 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: min(520px, calc(100vw - 300px));
+  }
+}
+
+/* QA sweep, phone landscape: the settings dialog runs in two columns and its footer is no longer sticky over the
+   sections (its buttons stay on screen); the hero dock takes the free height when the chronicle tab is folded. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .modal.settings-modal {
+    width: min(680px, calc(100vw - 24px - var(--sal) - var(--sar)));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 18px;
+    align-content: start;
+  }
+  .modal.settings-modal > .rune-divider {
+    display: none;
+  }
+  .modal.settings-modal > h3,
+  .modal.settings-modal > .btn-row.settings-foot {
+    grid-column: 1 / -1;
+  }
+  .modal.settings-modal > .settings-sec {
+    gap: 5px;
+    margin: 0 0 2px;
+  }
+  .modal.settings-modal > .btn-row.settings-foot {
+    position: static;
+    margin: 2px -14px 0;
+    padding: 4px 14px 6px;
+  }
+  .modal.settings-modal > .btn-row.settings-foot button {
+    min-height: 44px;
+  }
+  .modal.settings-modal .settings-seg button {
+    min-width: 0;
+    padding: 4px 3px;
+    font-size: 12px;
+  }
+  .wu-rail:has(.log-panel.collapsed) .wu-dock {
+    max-height: calc(100% - 50px);
+  }
+}
+
+/* QA sweep, phone landscape: the setup screen is one viewport tall (its parent has no height, so it grew to 1096 px and
+   the start button sat below the fold); the body scrolls and the footer with the start button stays inside the screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .setup-screen {
+    height: 100dvh;
+    padding: 4px 8px;
+  }
+  .setup-panel {
+    max-height: calc(100dvh - 8px - var(--sat) - var(--sab));
+    padding: 6px 16px 0;
+    gap: 4px;
+  }
+  .setup-foot {
+    padding: 6px 0 8px;
+  }
+}
+
+/* QA sweep: index.css also has a phone layout for widths up to 680 px (a horizontal player strip, a 4-column action
+   grid, the rail and the banners stacked under the turn bar). A phone in landscape at 640-680 px matches it, so the
+   landscape positions are re-asserted here. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 680px) {
+  .hud-left {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    overflow: visible;
+    height: auto;
+    max-height: none;
+    padding: 0;
+  }
+  .hud-left .player-card {
+    flex: none;
+    width: auto;
+  }
+  .hud-left .player-card .avatar {
+    display: flex;
+  }
+  .hud-top {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .hud-stack {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    align-items: center;
+  }
+  .wu-rail {
+    left: auto;
+    max-height: none;
+  }
+  .wu-rail .log-panel {
+    max-height: none;
+  }
+  .wu-rail.has-dock {
+    max-height: none;
+  }
+  .action-bar {
+    display: flex;
+    grid-template-columns: none;
+    left: auto;
+    right: calc(6px + var(--sar));
+    bottom: calc(6px + var(--sab));
+    padding: 3px;
+  }
+  .above-bar {
+    left: auto;
+    right: calc(78px + var(--sar));
+  }
+  .narrator-caption {
+    max-width: min(520px, calc(100vw - 300px));
+  }
+}
+
+/* QA sweep: the collapsed strip (the phone default) is a column of mini cards in landscape; index.css's 680 px rule
+   makes it a row, which put the strip under the turn bar at 640-680 px. The turn bar's text is tightened to fit. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 680px) {
+  .hud-left.collapsed {
+    flex-direction: column;
+    align-items: stretch;
+    width: 52px;
+  }
+  .hud-left.collapsed .player-card.mini {
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 0;
+    width: 52px;
+    padding: 2px;
+    border-radius: 12px;
+  }
+  .hud-left .hud-title {
+    width: auto;
+  }
+  .hud-top {
+    gap: 6px;
+    font-size: 10px;
+    padding: 0 8px;
+  }
+}
+
+/* QA sweep: when the turn bar is narrower than its text (640-680 px), the turn text stays visible and the trailing
+   location is what gets cut. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 680px) {
+  .hud-top {
+    justify-content: flex-start;
+    padding-left: 12px;
+  }
+}
+
+/* QA sweep: the chat and voice panel scrolls inside itself in phone landscape, so its input stays reachable when the iOS
+   keyboard shrinks the visible height (about 180 px): the focused input is scrolled into view instead of hanging below. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .chat-game .net-panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* QA sweep: the connection chips and the 'Mất kết nối' banner (NetStatus.css, fixed at the top centre) sit below the turn
+   bar in landscape instead of over it. Not yet seen on screen (needs a dropped link); CSS only. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .net-status-wrap {
+    top: calc(42px + var(--sat));
   }
 }

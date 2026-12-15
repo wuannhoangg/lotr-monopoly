@@ -151,6 +151,10 @@ export const S = {
 
   log: {
     title: "Biên niên sử",
+    resizeW: "Đổi chiều rộng biên niên sử",
+    resizeH: "Đổi chiều cao biên niên sử",
+    resizeWH: "Đổi kích thước biên niên sử",
+    resizeHint: "Kéo để đổi kích thước. Nhấp đúp để về mặc định.",
   },
 
   world: {

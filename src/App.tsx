@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useStore } from "./store";
 import { Scene } from "./components/Scene";
 import { Hud } from "./ui/Hud";
-import { LogPanel } from "./ui/LogPanel";
+import { ChronicleRail, LogPanel } from "./ui/LogPanel";
 import { MenuRoot } from "./ui/menu/MenuRoot";
 import { returnToMenu } from "./ui/menu/menuState";
 import {
@@ -122,7 +122,7 @@ export default function App() {
         onDock={onDock}
       />
       {/* Cột bên phải: bảng chức năng (nếu mở) đứng trên biên niên sử */}
-      <div className={"wu-rail" + (dock ? " has-dock" : "")}>
+      <ChronicleRail className={"wu-rail" + (dock ? " has-dock" : "")}>
         {dock && (
           <DockFrame
             icon={dock === "fort" ? "🏰" : "🧙"}
@@ -134,8 +134,8 @@ export default function App() {
             {dock === "fort" ? <FortressContent /> : <HeroContent />}
           </DockFrame>
         )}
-        <LogPanel />
-      </div>
+        <LogPanel dockOpen={!!dock} />
+      </ChronicleRail>
       <CardToast />
       <BuyModal />
       <AuctionModal />

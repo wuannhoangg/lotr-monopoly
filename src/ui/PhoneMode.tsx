@@ -8,6 +8,9 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useStore } from "../store";
 import { PHONE_S } from "./strings";
+import { isSmallScreen, writeUiFlag } from "./uiPrefs";
+
+const FOLD_KEY = "middle-earth-monopoly:phone-folded"; // sessionStorage: panels folded once for this phone session
 
 const PORTRAIT_OK_KEY = "middle-earth-monopoly:phone-portrait-ok"; // sessionStorage: "Cứ chơi dọc" for this session
 const IOS_HINT_KEY = "middle-earth-monopoly:phone-ios-hint"; // localStorage: hint dismissed for good
@@ -132,6 +135,15 @@ export function PhoneMode() {
   const [fullscreen, setFullscreen] = useState(() => !!document.fullscreenElement);
   const [iosHint, setIosHint] = useState(() => readLocal(IOS_HINT_KEY) !== "1" && isIOS() && !isStandalone());
   const canFullscreen = typeof document.documentElement.requestFullscreen === "function" && document.fullscreenEnabled !== false;
+
+  // a phone in landscape starts with the chronicle and player strip folded, whatever was remembered on desktop
+  // (once per session: after that the player's own choice is kept)
+  useEffect(() => {
+    if (!isSmallScreen() || !coarse || readSession(FOLD_KEY) === "1") return;
+    writeSession(FOLD_KEY, "1");
+    writeUiFlag("log-open", false);
+    writeUiFlag("left-open", false);
+  }, [coarse]);
 
   // track fullscreen changes (the user can leave with the browser's own gesture)
   useEffect(() => {

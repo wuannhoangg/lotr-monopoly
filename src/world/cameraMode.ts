@@ -76,7 +76,7 @@ export const INSETS_PORTRAIT = { left: 8, right: 8, top: 290, bottom: 150 }; // 
  * tab 6 + 40 px. Top: the turn pill is a translucent line over the board's top margin (the board starts at 30 px). Bottom: the board may run to the screen edge (the rail and the icons keep the
  * home-indicator inset). The notch-side safe area (--sal / --sar) is added at fit time.
  */
-export const INSETS_PHONE_LANDSCAPE = { left: 64, right: 118, top: 30, bottom: 0 };
+export const INSETS_PHONE_LANDSCAPE = { left: 64, right: 118, top: 44, bottom: 0 };
 
 /** True for a short landscape viewport, which is where a phone in landscape lands (also short desktop windows). */
 export function isPhoneLandscape(width: number, height: number): boolean {

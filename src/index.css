@@ -3217,6 +3217,82 @@ button.primary:disabled,
   min-height: 0;
 }
 
+/* --- Biên niên sử: tay cầm kéo đổi kích thước (laptop/desktop; LogPanel.tsx không hiện tay cầm trên điện thoại) */
+.log-grip {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 3px;
+  outline: none;
+  transition: background 0.15s;
+}
+.log-grip:hover,
+.log-grip:focus-visible {
+  background: rgba(242, 210, 122, 0.22);
+}
+.log-grip:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--gold-lt);
+}
+.log-grip-w {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 8px;
+  cursor: col-resize;
+}
+.log-grip-h {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  cursor: row-resize;
+}
+.log-grip-wh {
+  left: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nesw-resize;
+}
+/* Vạch gợi ý nhỏ giữa cạnh */
+.log-grip-w::after,
+.log-grip-h::after {
+  content: "";
+  position: absolute;
+  background: rgba(90, 59, 16, 0.35);
+  border-radius: 2px;
+}
+.log-grip-w::after {
+  left: 2px;
+  top: 50%;
+  width: 3px;
+  height: 28px;
+  margin-top: -14px;
+}
+.log-grip-h::after {
+  bottom: 2px;
+  left: 50%;
+  width: 28px;
+  height: 3px;
+  margin-left: -14px;
+}
+.log-grip-dots {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  width: 12px;
+  height: 12px;
+  fill: #5a3b10;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.log-grip-wh:hover .log-grip-dots,
+.log-grip-wh:focus-visible .log-grip-dots {
+  opacity: 0.9;
+}
+
 /* --- Sách phép: danh sách cuộn theo bậc, giá vàng và thời gian hồi */
 .wu-spell-list {
   display: flex;

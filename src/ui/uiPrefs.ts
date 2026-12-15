@@ -20,13 +20,33 @@ function write(key: string, value: string): void {
   }
 }
 
+/** The phone layout media query: narrow screens, or a short landscape screen (a phone in landscape). */
+export const SMALL_SCREEN_QUERY = "(max-width: 680px), (max-height: 500px) and (orientation: landscape)";
+
 /** Phone-sized screens start with the side panels folded away (also a phone in landscape: a short, wide screen). */
 export function isSmallScreen(): boolean {
   try {
-    return globalThis.matchMedia?.("(max-width: 680px), (max-height: 500px) and (orientation: landscape)").matches ?? false;
+    return globalThis.matchMedia?.(SMALL_SCREEN_QUERY).matches ?? false;
   } catch {
     return false;
   }
+}
+
+/** Re-renders when the phone layout query starts or stops matching (rotation, window resize). */
+export function useIsSmallScreen(): boolean {
+  return useSyncExternalStore(
+    (fn: () => void) => {
+      try {
+        const mql = globalThis.matchMedia?.(SMALL_SCREEN_QUERY);
+        mql?.addEventListener("change", fn);
+        return () => mql?.removeEventListener("change", fn);
+      } catch {
+        return () => {};
+      }
+    },
+    isSmallScreen,
+    () => false,
+  );
 }
 
 // Tiny store per key so several components can share one setting and re-render together.
@@ -67,6 +87,11 @@ export function useUiFlag(key: string, fallback: boolean | (() => boolean)): [bo
   const stored = cache.get(key) ?? null;
   const value = stored === null ? dflt : raw === "1";
   return [value, (v: boolean) => set(v ? "1" : "0")];
+}
+
+/** Writes a remembered flag from outside a component (PhoneMode folds the panels once per phone session). */
+export function writeUiFlag(key: string, v: boolean): void {
+  setValue(key, v ? "1" : "0");
 }
 
 /** Remembered number, clamped to [min, max]. */
