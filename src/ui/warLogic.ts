@@ -27,14 +27,7 @@ export function unitOf(id: string): UnitDef {
   );
 }
 
-/** Người chơi con người đang được điều khiển: người có lượt, hoặc người người đầu tiên còn sống */
-export function humanOf(game: GameState): Player | null {
-  const cur = currentPlayer(game);
-  if (!cur.isAI && !cur.bankrupt) return cur;
-  return game.players.find((p) => !p.isAI && !p.bankrupt) ?? null;
-}
-
-/** Cổng kiểm soát: có phải lượt của `me` và có đang chờ lựa chọn nào không */
+/** Cổng kiểm soát: có phải lượt của `me` và có đang chờ lựa chọn nào không (me = người xem, xem viewer.ts) */
 export function gateOf(game: GameState, me: Player) {
   const myTurn = currentPlayer(game).id === me.id && !me.isAI && !me.bankrupt && game.phase !== "gameover";
   const busy = game.pending !== null || game.trade !== null;

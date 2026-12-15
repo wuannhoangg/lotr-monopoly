@@ -101,3 +101,65 @@ export function getCinematic(): Cinematic | null {
   }
   return cin;
 }
+
+// ---------- yard tour pose (see world/yardTour.ts) ----------
+// While a tour pose is set, CameraRig puts the camera at it (position and look-at point) and skips the mode pose.
+// Clearing it hands the camera back to the mode pose. The rig publishes its live pose every frame, so the tour can
+// return to exactly the pose the viewer had when it started.
+export interface TourPose {
+  px: number;
+  py: number;
+  pz: number; // camera position
+  lx: number;
+  ly: number;
+  lz: number; // look-at point
+}
+
+let tourPose: TourPose | null = null;
+
+/** Set the tour pose (null clears it). The tour tweens the fields of the object it passes in. */
+export function setTourPose(p: TourPose | null): void {
+  tourPose = p;
+}
+
+/** Internal: the tour pose, or null when no tour is driving the camera. Used by CameraRig. */
+export function getTourPose(): TourPose | null {
+  return tourPose;
+}
+
+let tourHandoff: TourPose | null = null;
+
+/** The tour ended on this exact pose: CameraRig applies it once before it samples the mode pose (the last frame the
+ *  rig rendered during the glide can be a little short of the end). */
+export function setTourHandoff(p: TourPose): void {
+  tourHandoff = p;
+}
+
+/** Internal: the pending hand-off pose (taken once), or null. Used by CameraRig. */
+export function takeTourHandoff(): TourPose | null {
+  const h = tourHandoff;
+  tourHandoff = null;
+  return h;
+}
+
+const rigPose: TourPose = { px: 0, py: 0, pz: 0, lx: 0, ly: 0, lz: 0 };
+let rigReady = false;
+
+/** Internal: CameraRig publishes the pose it rendered (after the intro). */
+export function publishRigPose(pos: { x: number; y: number; z: number }, look: { x: number; y: number; z: number }): void {
+  rigPose.px = pos.x;
+  rigPose.py = pos.y;
+  rigPose.pz = pos.z;
+  rigPose.lx = look.x;
+  rigPose.ly = look.y;
+  rigPose.lz = look.z;
+  rigReady = true;
+}
+
+/** A copy of the last published pose, or null before the intro has finished. */
+export function getRigPose(): TourPose | null {
+  return rigReady ? { ...rigPose } : null;
+}
+
+// DEV only: window.__mmRigPose() returns the rendered camera pose (the yard tour test compares it before and after)
+if (import.meta.env.DEV) (globalThis as unknown as { __mmRigPose: unknown }).__mmRigPose = getRigPose;

@@ -19,21 +19,23 @@ import {
   tileAt,
   unmortgageCost,
 } from "../game/board";
-import type { GameState, TradeOffer } from "../game/types";
+import type { GameState, Player, TradeOffer } from "../game/types";
 import { squadsTotal } from "../game/units";
 import { DECK_INFO, S, money } from "./strings";
 import { Corners } from "./Ornaments";
 import { useFxSettled } from "./useFxSettled";
+import { useViewer } from "./viewer";
 
 // ---------------------------------------------------------------- Mua đất
 
 export function BuyModal() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
+  const v = useViewer();
   const ready = useFxSettled(game?.pending?.type === "buy");
-  if (!game || game.pending?.type !== "buy" || !ready) return null;
+  // only the player who must decide sees the panel (a network friend's purchase is not shown here)
+  if (!game || game.pending?.type !== "buy" || !ready || !v.isMyDecision) return null;
   const cur = currentPlayer(game);
-  if (cur.isAI) return null;
   const t = tileAt(game.pending.tile);
   return (
     <div className="modal-mask">
@@ -65,8 +67,10 @@ export function BuyModal() {
 export function AuctionModal() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
+  const v = useViewer();
   const ready = useFxSettled(game?.pending?.type === "auction");
-  if (!game || game.pending?.type !== "auction" || !ready) return null;
+  // network: only the bidder whose turn it is gets the panel; the others read the HUD status line
+  if (!game || game.pending?.type !== "auction" || !ready || (v.isNet && !v.isMyDecision)) return null;
   const a = game.pending;
   const t = tileAt(a.tile);
   const turnPlayer = game.players[a.turn];
@@ -114,15 +118,18 @@ export function AuctionModal() {
 
 export function CardToast() {
   const game = useStore((s) => s.game);
+  const v = useViewer();
   const lastCard = game?.lastCard ?? null;
   const seq = game?.logSeq ?? 0;
+  // the card is drawn during the turn of the player on turn: say whose card it is (network games)
+  const drawer = game ? game.players[game.current] : null;
   // Cache the latest card locally so it stays visible for 4 s (engine clears lastCard on endTurn)
-  const [shown, setShown] = useState<{ deck: "chance" | "community"; text: string } | null>(
+  const [shown, setShown] = useState<{ deck: "chance" | "community"; text: string; who: string | null } | null>(
     null,
   );
   useEffect(() => {
     if (!lastCard) return;
-    setShown({ deck: lastCard.deck, text: lastCard.text });
+    setShown({ deck: lastCard.deck, text: lastCard.text, who: drawer?.name ?? null });
     const t = setTimeout(() => setShown(null), 4500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,6 +137,12 @@ export function CardToast() {
   if (!shown) return null;
   const isChance = shown.deck === "chance";
   const deck = isChance ? DECK_INFO.chance : DECK_INFO.community;
+  const whoLine =
+    v.isNet && shown.who
+      ? drawer && drawer.id === v.id
+        ? S.viewer.cardOf(S.viewer.you)
+        : S.viewer.cardOf(shown.who)
+      : null;
   return (
     <div
       className={"drawn-card toast-card " + (isChance ? "chance" : "community")}
@@ -139,6 +152,7 @@ export function CardToast() {
       <Corners size={22} />
       <div className="card-symbol">{deck.symbol}</div>
       <div className="card-deck">{deck.title}</div>
+      {whoLine && <div className="card-owner">{whoLine}</div>}
       <div className="card-text">{shown.text}</div>
     </div>
   );
@@ -147,13 +161,20 @@ export function CardToast() {
 /** "Card" button: view the card drawn this turn */
 export function CardModal({ onClose }: { onClose: () => void }) {
   const game = useStore((s) => s.game);
+  const v = useViewer();
   if (!game) return null;
   const card = game.lastCard;
+  const drawer = game.players[game.current];
   return (
     <div className="modal-mask" onClick={onClose}>
       <div className="panel modal" onClick={(e) => e.stopPropagation()}>
         <Corners />
         <h3>🃏 {S.card.drawnTitle}</h3>
+        {v.isNet && card && (
+          <p className="modal-line center">
+            {S.viewer.cardOf(drawer.id === v.id ? S.viewer.you : drawer.name)}
+          </p>
+        )}
         {card ? (
           <div
             className={"drawn-card " + (card.deck === "chance" ? "chance" : "community")}
@@ -185,23 +206,31 @@ export function CardModal({ onClose }: { onClose: () => void }) {
 
 export function BackpackModal({ onClose }: { onClose: () => void }) {
   const game = useStore((s) => s.game);
+  const v = useViewer();
   if (!game) return null;
-  const cur = currentPlayer(game);
-  const mine = ownedTiles(game, cur.id);
+  // always the viewer's own purse and holdings (never the player on turn's)
+  const me = v.player;
+  const mine = me ? ownedTiles(game, me.id) : [];
   return (
     <div className="modal-mask" onClick={onClose}>
       <div className="panel modal" onClick={(e) => e.stopPropagation()}>
         <Corners />
-        <h3>🎒 {S.backpack.title(cur.name)}</h3>
-        <p className="modal-line">
-          {S.backpack.gold} <b className="gold-text">{money(cur.cash)}</b> · {S.backpack.netWorth}{" "}
-          {money(netWorth(game, cur))}
-        </p>
-        <p className="modal-line">{S.backpack.jailCards(cur.jailCards)}</p>
-        <p className="modal-line">
-          {S.backpack.owned(mine.length)}
-          {mine.length > 0 ? mine.map((i) => tileAt(i).name).join(", ") : ` ${S.backpack.none}`}
-        </p>
+        {me ? (
+          <>
+            <h3>🎒 {S.backpack.title(me.name)}</h3>
+            <p className="modal-line">
+              {S.backpack.gold} <b className="gold-text">{money(me.cash)}</b> · {S.backpack.netWorth}{" "}
+              {money(netWorth(game, me))}
+            </p>
+            <p className="modal-line">{S.backpack.jailCards(me.jailCards)}</p>
+            <p className="modal-line">
+              {S.backpack.owned(mine.length)}
+              {mine.length > 0 ? mine.map((i) => tileAt(i).name).join(", ") : ` ${S.backpack.none}`}
+            </p>
+          </>
+        ) : (
+          <p className="modal-line">{S.viewer.spectator}</p>
+        )}
         <div className="btn-row">
           <button className="primary" onClick={onClose}>
             {S.common.close}
@@ -217,8 +246,11 @@ export function BackpackModal({ onClose }: { onClose: () => void }) {
 export function ManageModal({ onClose }: { onClose: () => void }) {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
-  if (!game) return null;
-  const cur = currentPlayer(game);
+  const v = useViewer();
+  if (!game || !v.player) return null;
+  // building and mortgaging are actions: only on the viewer's own turn (otherwise the list is read-only)
+  const cur = v.player;
+  const act = v.isMyTurn;
   const mine = ownedTiles(game, cur.id);
   return (
     <div className="modal-mask" onClick={onClose}>
@@ -257,23 +289,23 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
                   )}
                 </span>
                 <span className="manage-actions">
-                  {canBuild(game, cur, i) && (
+                  {act && !game.pending && canBuild(game, cur, i) && (
                     <button onClick={() => dispatch({ type: "build", tile: i })}>
                       {ts.houses === 4 ? S.manage.upgradeFortress : S.manage.upgrade}{" "}
                       {money(t.houseCost ?? 0)}
                     </button>
                   )}
-                  {canSellHouse(game, cur, i) && (
+                  {act && canSellHouse(game, cur, i) && (
                     <button onClick={() => dispatch({ type: "sellHouse", tile: i })}>
                       {S.manage.sell} +{money(Math.floor((t.houseCost ?? 0) / 2))}
                     </button>
                   )}
-                  {canMortgage(game, cur, i) && (
+                  {act && canMortgage(game, cur, i) && (
                     <button onClick={() => dispatch({ type: "mortgage", tile: i })}>
                       {S.manage.mortgage} +{money(mortgageValue(i))}
                     </button>
                   )}
-                  {ts.mortgaged && cur.cash >= uc && !game.pending && (
+                  {act && ts.mortgaged && cur.cash >= uc && !game.pending && (
                     <button onClick={() => dispatch({ type: "unmortgage", tile: i })}>
                       {S.manage.redeem} -{money(uc)}
                     </button>
@@ -295,9 +327,18 @@ export function ManageModal({ onClose }: { onClose: () => void }) {
 
 // ---------------------------------------------------------------- Giao dịch
 
-function TradeModalInner({ game, onClose }: { game: GameState; onClose: () => void }) {
+function TradeModalInner({
+  game,
+  me,
+  isMyTurn,
+  onClose,
+}: {
+  game: GameState;
+  me: Player;
+  isMyTurn: boolean;
+  onClose: () => void;
+}) {
   const dispatch = useStore((s) => s.dispatch);
-  const me = currentPlayer(game);
   const [target, setTarget] = useState<number>(-1);
   const [cashFrom, setCashFrom] = useState(0);
   const [cashTo, setCashTo] = useState(0);
@@ -391,7 +432,7 @@ function TradeModalInner({ game, onClose }: { game: GameState; onClose: () => vo
             <div className="btn-row" style={{ marginTop: 10 }}>
               <button
                 className="primary"
-                disabled={!canSubmit}
+                disabled={!canSubmit || !isMyTurn}
                 onClick={() => {
                   dispatch({ type: "proposeTrade", offer });
                   onClose();
@@ -410,18 +451,20 @@ function TradeModalInner({ game, onClose }: { game: GameState; onClose: () => vo
 
 export function TradeModal({ onClose }: { onClose: () => void }) {
   const game = useStore((s) => s.game);
-  if (!game) return null;
-  return <TradeModalInner game={game} onClose={onClose} />;
+  const v = useViewer();
+  if (!game || !v.player) return null;
+  return <TradeModalInner game={game} me={v.player} isMyTurn={v.isMyTurn} onClose={onClose} />;
 }
 
 /** Đề nghị giao dịch nhận được (khi người chơi là bên nhận) */
 export function TradeResponseModal() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
+  const v = useViewer();
   if (!game || !game.trade) return null;
   const tr = game.trade;
-  const to = game.players[tr.to];
-  if (to.isAI) return null;
+  // only the trade's recipient answers it (an AI recipient answers by itself)
+  if (!v.isMyDecision) return null;
   const from = game.players[tr.from];
   const names = (ids: number[]) => ids.map((i) => tileAt(i).name).join(", ") || S.tradeResponse.none;
   return (

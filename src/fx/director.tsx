@@ -62,7 +62,7 @@ function cameraWorthy(ev: GameEvent): boolean {
     case "win":
       return true;
     case "spell":
-      return ev.targetTile !== null || ev.targetPlayer !== null || ev.spell === "timeStop";
+      return ev.targetTile !== null || ev.targetPlayer !== null || ev.spell === "timeStop" || ev.spell === "invisible" || ev.spell === "fog";
     default:
       return false;
   }

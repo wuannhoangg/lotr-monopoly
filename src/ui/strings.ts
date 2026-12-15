@@ -134,6 +134,21 @@ export const S = {
     roundsLeft: (n: number) => `${n} vòng`,
   },
 
+  viewer: {
+    you: "Bạn",
+    spectator: "Bạn đang xem ván chơi này, không có lượt hay quyền quyết định.",
+    waitBuy: (who: string, tile: string) => `Đang chờ ${who} quyết định mua ${tile}…`,
+    waitAuction: (tile: string, bid: string, who: string) => `Đấu giá ${tile}: giá ${bid}. Đang chờ ${who} trả giá…`,
+    waitTrade: (who: string) => `Đang chờ ${who} trả lời đề nghị giao dịch…`,
+    waitSiege: (who: string, tile: string) => `${who} đang cân nhắc vây hãm ${tile}…`,
+    waitRingDuel: (who: string) => `${who} đang quyết đấu vì Chiếc Nhẫn…`,
+    waitDebt: (who: string) => `${who} đang xử lý khoản nợ…`,
+    noBid: "chưa có",
+    cardOf: (who: string) => `Thẻ của ${who}`,
+    battleLine: (att: string, def: string, tile: string, captured: boolean) =>
+      `⚔️ ${att} đánh ${def} tại ${tile}: ${captured ? "chiếm được" : "giữ vững"}`,
+  },
+
   log: {
     title: "Biên niên sử",
   },

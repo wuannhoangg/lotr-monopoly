@@ -3423,3 +3423,39 @@ button.primary:disabled,
 .wu-spell.off .wu-spell-name .ui-icon-rpg {
   color: #8a7a5a;
 }
+
+/* Màn hình theo người xem (ván mạng): thẻ của bạn, dòng chờ quyết định, dòng tóm tắt trận đánh */
+.player-card.is-me {
+  box-shadow: 0 0 0 2px rgba(240, 200, 90, 0.55);
+}
+.you-tag {
+  color: #f0c85a;
+  font-size: 0.8em;
+  font-weight: 700;
+}
+.decision-wait {
+  margin: 6px auto 0;
+  padding: 6px 14px;
+  font-size: 0.92rem;
+  text-align: center;
+  max-width: min(92vw, 520px);
+  pointer-events: none;
+}
+.battle-line {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(20, 16, 10, 0.86);
+  color: #f3e6c4;
+  font-size: 0.92rem;
+  pointer-events: none;
+}
+.card-owner {
+  font-size: 0.8rem;
+  opacity: 0.85;
+  margin-top: 2px;
+}

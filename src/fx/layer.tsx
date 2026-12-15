@@ -5,6 +5,7 @@ import { CoinSwarm, ParticleField } from "./particles";
 import { GlowLayer } from "./glow";
 import { WfStage } from "./wfStage";
 import { WorldAmbience } from "./ambient";
+import { SpellMarkers } from "./spellMarkers";
 
 export function FxLayer() {
   return (
@@ -14,6 +15,7 @@ export function FxLayer() {
       <CoinSwarm />
       <WfStage />
       <WorldAmbience />
+      <SpellMarkers />
       <FxDirector />
     </>
   );

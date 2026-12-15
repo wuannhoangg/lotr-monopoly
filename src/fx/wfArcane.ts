@@ -8,8 +8,8 @@ import { gsap } from "gsap";
 import type { GameEvent, GameState } from "../game/types";
 import { SPELL_META } from "../game/spells";
 import { TELEPORT_STEPS } from "../game/balance";
-import { tileCenter } from "../components/positions";
-import { hopSeconds, speedMultiplier } from "./speed";
+import { cellSize, tileCenter } from "../components/positions";
+import { speedMultiplier } from "./speed";
 import { wfAdd, wfModel, wfNow } from "./wfStage";
 import {
   GEO,
@@ -130,6 +130,31 @@ const texMist = () =>
     grd.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = grd;
     g.fillRect(0, 0, 128, 128);
+  });
+/** Clock face for timeStop: a dark gold dial with twelve ticks. */
+const texClock = () =>
+  tex("clock", (g) => {
+    g.beginPath();
+    g.arc(64, 64, 56, 0, Math.PI * 2);
+    g.fillStyle = "rgba(28,22,8,0.6)";
+    g.fill();
+    g.lineWidth = 7;
+    g.strokeStyle = "#f2e6a0";
+    g.stroke();
+    g.lineWidth = 4;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(64 + Math.cos(a) * 40, 64 + Math.sin(a) * 40);
+      g.lineTo(64 + Math.cos(a) * 49, 64 + Math.sin(a) * 49);
+      g.stroke();
+    }
+  });
+/** Clock hand: a bar from the centre up to the rim (the sprite rotates about its centre). */
+const texHand = () =>
+  tex("hand", (g) => {
+    g.fillStyle = "#fff3c0";
+    g.fillRect(59, 12, 10, 54);
   });
 const texSkull = () =>
   tex("skull", (g) => {
@@ -360,9 +385,12 @@ function shield(ev: Ev<"spell">, P: XZ): number {
 function invisible(ev: Ev<"spell">, P: XZ, race: number): number {
   const DUR = 2.4;
   castLabel(ev, P, 4.4);
-  // the real piece hides; a pale ghost copy shimmers in its place and dissolves at the end
+  // the real piece hides; a pale ghost copy shimmers in its place (translucent, flickering) and dissolves at the end
   fxBus.emit({ type: "carry", player: ev.player, seconds: L(DUR - 0.1) });
+  cinematicFocus(P.x, P.z, 12, L(DUR), 0.2);
   const t0 = wfNow();
+  const mats: THREE.Material[] = [];
+  let built = false;
   wfModel(heroRole(race), {
     dur: L(DUR),
     tint: "#bfe9ff",
@@ -374,6 +402,21 @@ function invisible(ev: Ev<"spell">, P: XZ, race: number): number {
       const shim = 1 + 0.05 * Math.sin(el * 26);
       m.obj.position.set(P.x, 0.08 * Math.sin(el * 3), P.z);
       m.obj.scale.setScalar(HERO_S * shim * out);
+      // translucent: tinted models own their materials, so only this ghost changes opacity
+      if (!built) {
+        built = true;
+        m.obj.traverse((c) => {
+          const mat = (c as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+          if (!mat) return;
+          for (const x of Array.isArray(mat) ? mat : [mat]) {
+            x.transparent = true;
+            mats.push(x);
+          }
+        });
+      }
+      const fadeIn = clamp(el / L(0.25));
+      const flicker = 0.42 + 0.14 * Math.sin(el * 13) + 0.08 * Math.sin(el * 5.3);
+      for (const x of mats) (x as THREE.Material & { opacity: number }).opacity = flicker * fadeIn * out;
     },
   });
   const ring = flatRing("#9fd8ff", 0.7);
@@ -461,22 +504,25 @@ function sleep(ev: Ev<"spell">, tile: number | null): number {
   const c = tileCenter(tile);
   const DUR = 2.6;
   castLabel(ev, { x: c.x, z: c.z }, 4.6);
-  // the tile dims under a dark veil
-  const dim = new THREE.Mesh(DISK, matBasic("#05060f", 0, false));
+  cinematicFocus(c.x, c.z, 11, L(DUR), 0.15);
+  // the card's footprint dims under a dark blue veil
+  const cs = cellSize(tile);
+  const dim = new THREE.Mesh(GEO.plane, matBasic("#06071a", 0, false));
+  dim.rotation.x = -Math.PI / 2;
   dim.position.set(c.x, 0.44, c.z);
-  dim.scale.setScalar(1.55);
+  dim.scale.set(cs.w * 0.96, cs.d * 0.96, 1);
   const dMat = dim.material as THREE.MeshBasicMaterial;
   wfAdd(dim, L(DUR), (k, t) => {
-    dMat.opacity = 0.62 * clamp(t / L(0.5)) * (k > 0.85 ? clamp((1 - k) / 0.15) : 1);
+    dMat.opacity = 0.7 * clamp(t / L(0.5)) * (k > 0.85 ? clamp((1 - k) / 0.15) : 1);
   });
-  // three Z's drifting up, each a little smaller than the last
+  // three Z's drifting up over the garrison, each a little smaller than the last
   for (let i = 0; i < 3; i++) {
     later(L(0.3 + i * 0.45), () => {
-      const bx = c.x + (i - 1) * 0.55;
-      const z = spriteOf(texZ(), "#cfe0ff", 1.9 - i * 0.35, 0);
-      z.position.set(bx, 1.3, c.z);
+      const bx = c.x + (i - 1) * 0.8;
+      const z = spriteOf(texZ(), "#cfe0ff", 3.0 - i * 0.45, 0);
+      z.position.set(bx, 1.6, c.z);
       wfAdd(z, L(1.8), (k, t) => {
-        z.position.y = 1.3 + 2.8 * easeOut(k);
+        z.position.y = 1.6 + 2.4 * easeOut(k);
         z.position.x = bx + 0.3 * Math.sin(t * 2.5 + i);
         (z.material as THREE.SpriteMaterial).opacity = Math.min(1, k * 6) * (1 - Math.max(0, k - 0.5) / 0.5);
       });
@@ -501,10 +547,11 @@ function teleport(ev: Ev<"spell">, target: number | null, g: GameState | null): 
   const O = tileCenter(from);
   const D = tileCenter(to);
   const DUR = 2.6;
-  const walk = (40 - TELEPORT_STEPS) * hopSeconds(false);
+  // the real piece stays hidden only until the hero has stepped out of the destination portal (no 36-tile walk)
+  const hold = L(1.7);
   const race = raceOf(g, target);
   castLabel(ev, { x: O.x, z: O.z }, 4.8);
-  fxBus.emit({ type: "carry", player: target, seconds: walk });
+  fxBus.emit({ type: "carry", player: target, seconds: hold });
 
   const portal = (p: XZ, col: string, life: number) => {
     const yaw = Math.atan2(-p.x, -p.z); // face the board centre
@@ -554,7 +601,7 @@ function teleport(ev: Ev<"spell">, target: number | null, g: GameState | null): 
   // ...and steps out of the destination portal, and stays there until the real piece takes its place
   const t1 = wfNow();
   wfModel(heroRole(race), {
-    dur: walk,
+    dur: hold + 0.05,
     tint: "#d9c4ff",
     update: (m, now) => {
       if (!m.obj) return;
@@ -612,18 +659,22 @@ function fog(ev: Ev<"spell">, P: XZ, owned: XZ[]): number {
   const DUR = 2.6;
   castLabel(ev, P, 4.6);
   const spots = [P, ...owned].slice(0, 5);
+  const cx = spots.reduce((a, s) => a + s.x, 0) / spots.length;
+  const cz = spots.reduce((a, s) => a + s.z, 0) / spots.length;
+  cinematicFocus(cx, cz, 15, L(DUR), 0.15);
   spots.forEach((s, j) => {
     later(L(j * 0.1), () => fx.smoke(s.x, 0.3, s.z, 3, "#dfe8ee"));
-    for (let m = 0; m < 2; m++) {
-      later(L(j * 0.1 + m * 0.3), () => {
-        const mist = spriteOf(texMist(), "#e6eff5", 2.8 + Math.random() * 1.2, 0);
-        const ox = rnd(-0.7, 0.7);
-        const oz = rnd(-0.7, 0.7);
-        const dx = rnd(-1.2, 1.2);
-        const dz = rnd(-0.6, 0.6);
+    // three banks of mist per street, rolling across the card and fading in and out
+    for (let m = 0; m < 3; m++) {
+      later(L(j * 0.1 + m * 0.25), () => {
+        const mist = spriteOf(texMist(), "#eef4f8", 3.6 + Math.random() * 1.4, 0);
+        const ox = rnd(-0.6, 0.6);
+        const oz = rnd(-0.6, 0.6);
+        const dx = rnd(-1.4, 1.4);
+        const dz = rnd(-0.8, 0.8);
         wfAdd(mist, L(DUR), (k) => {
-          mist.position.set(s.x + ox + dx * k, 0.6 + 0.3 * k, s.z + oz + dz * k);
-          (mist.material as THREE.SpriteMaterial).opacity = 0.45 * Math.sin(Math.PI * clamp(k));
+          mist.position.set(s.x + ox + dx * k, 0.7 + 0.4 * k, s.z + oz + dz * k);
+          (mist.material as THREE.SpriteMaterial).opacity = 0.8 * Math.sin(Math.PI * clamp(k));
         });
       });
     }
@@ -633,50 +684,51 @@ function fog(ev: Ev<"spell">, P: XZ, owned: XZ[]): number {
 }
 
 // ---------- timeStop (Thời Gian Ngưng Đọng) ----------
-let greyStyled = false;
-/** Full-screen desaturation pulse (backdrop filter), removed after `ms`. DOM errors are ignored. */
-function greyPulse(ms: number): void {
+let freezeStyled = false;
+/**
+ * Time-freeze wash: a cool blue tint with a dark vignette over the whole screen, faded in and out, removed after `ms`.
+ * Opacity-only CSS (no backdrop-filter, no blend mode, no blur), so it is one composited layer. DOM errors are ignored.
+ */
+function freezeWash(ms: number): void {
   try {
     if (typeof document === "undefined" || !document.body) return;
-    if (!greyStyled) {
+    if (!freezeStyled) {
       const st = document.createElement("style");
-      st.textContent = "@keyframes mm-grey{0%{opacity:0}18%{opacity:1}55%{opacity:.85}100%{opacity:0}}";
+      st.textContent = "@keyframes mm-freeze{0%{opacity:0}18%{opacity:1}60%{opacity:.8}100%{opacity:0}}";
       document.head.appendChild(st);
-      greyStyled = true;
+      freezeStyled = true;
     }
     const el = document.createElement("div");
     el.style.cssText =
       "position:fixed;inset:0;pointer-events:none;z-index:78;" +
-      "backdrop-filter:grayscale(1) contrast(1.08);-webkit-backdrop-filter:grayscale(1) contrast(1.08);" +
-      `opacity:0;animation:mm-grey ${Math.max(200, Math.round(ms))}ms ease-out forwards`;
+      "background:radial-gradient(ellipse at 50% 45%,rgba(200,220,255,0) 38%,rgba(16,34,84,.6) 100%)," +
+      "linear-gradient(rgba(120,160,235,.2),rgba(120,160,235,.2));" +
+      `opacity:0;animation:mm-freeze ${Math.max(200, Math.round(ms))}ms ease-out forwards`;
     document.body.appendChild(el);
     setTimeout(() => el.remove(), ms + 80);
   } catch {
-    // no DOM: skip the pulse
+    // no DOM: skip the wash
   }
 }
 
 function timeStop(ev: Ev<"spell">, P: XZ): number {
   const DUR = 2.6;
   castLabel(ev, P, 5.6);
-  // a clock face opens above the caster; its hand sweeps round fast and slows to a stop
+  // a clock face (a camera-facing sprite) opens above the caster; its hand sweeps round fast and slows to a stop
   const root = new THREE.Group();
   root.position.set(P.x, 3.4, P.z);
-  const face = flatRing("#f2e6a0", 0.9);
-  face.scale.setScalar(1.3);
-  const pivot = new THREE.Group();
-  const hand = new THREE.Mesh(GEO.shaft, matBasic("#fff3c0", 0.95));
-  hand.rotation.x = -Math.PI / 2;
-  hand.scale.set(2.2, 0.85, 2.2);
-  pivot.add(hand);
-  root.add(face, pivot);
-  const fMat = face.material as THREE.MeshBasicMaterial;
-  const hMat = hand.material as THREE.MeshBasicMaterial;
+  const faceMat = new THREE.SpriteMaterial({ map: texClock(), transparent: true, opacity: 0.95, depthWrite: false });
+  const face = new THREE.Sprite(faceMat);
+  face.scale.set(2.8, 2.8, 1);
+  const hMat = new THREE.SpriteMaterial({ map: texHand(), transparent: true, opacity: 0.95, depthWrite: false });
+  const hand = new THREE.Sprite(hMat);
+  hand.scale.set(2.8, 2.8, 1);
+  root.add(face, hand);
   wfAdd(root, L(DUR), (k, t) => {
     root.scale.setScalar(Math.max(0.01, easeOutBack(clamp(t / L(0.45)))));
-    pivot.rotation.y = easeOut(k) * Math.PI * 6;
+    hMat.rotation = -easeOut(k) * Math.PI * 6;
     const fade = k > 0.75 ? clamp((1 - k) / 0.25) : 1;
-    fMat.opacity = 0.9 * fade;
+    faceMat.opacity = 0.95 * fade;
     hMat.opacity = 0.95 * fade;
   });
   ringWave(P.x, P.z, "#f2e6a0", 7.5, L(1.2));
@@ -684,7 +736,7 @@ function timeStop(ev: Ev<"spell">, P: XZ): number {
   // the world slows for a moment (piece hops and tweens), then runs at full speed again
   gsap.globalTimeline.timeScale(0.25);
   later(L(0.9), () => gsap.globalTimeline.timeScale(1));
-  greyPulse(L(1200));
+  freezeWash(L(1200));
   sfx.drone();
   later(L(0.3), () => sfx.chime());
   cinematicFocus(P.x, P.z, 13, L(DUR), 0.25);

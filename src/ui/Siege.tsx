@@ -10,15 +10,17 @@ import type { GameState } from "../game/types";
 import { S } from "./strings";
 import { Corners } from "./Ornaments";
 import { CounterWheel, PowerBars, SquadList } from "./WarCommon";
+import { useViewer } from "./viewer";
 import { TACTICS, bandView, bestTactic, fmtRatio, forecastFor, stanceList, tacticEdges, type BandView, type SiegePending } from "./warLogic";
 
 export function SiegeModal() {
   const game = useStore((s) => s.game);
   const pd = game?.pending;
+  const v = useViewer();
   const ready = useFxSettled(pd?.type === "siege");
-  if (!game || !pd || pd.type !== "siege" || !ready) return null;
+  if (!game || !pd || pd.type !== "siege" || !ready || !v.isMyDecision) return null;
   const cur = currentPlayer(game);
-  if (cur.isAI || cur.bankrupt) return null;
+  if (cur.bankrupt) return null;
   return <SiegeBody game={game} pd={pd} />;
 }
 

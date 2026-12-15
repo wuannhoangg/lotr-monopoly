@@ -6,7 +6,8 @@ import { ORODRUIN_TILE } from "../game/balance";
 import { tileAt } from "../game/board";
 import { S } from "./strings";
 import { Corners, RingIcon } from "./Ornaments";
-import { gateOf, humanOf } from "./warLogic";
+import { gateOf } from "./warLogic";
+import { useViewer } from "./viewer";
 
 /** Băng trên cùng: nhiệm vụ hủy Nhẫn (nếu đang chạy) và vị trí Nazgûl */
 export function RingBanners() {
@@ -33,10 +34,10 @@ export function RingDuelModal() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
   const pd = game?.pending;
+  const v = useViewer();
   const ready = useFxSettled(pd?.type === "ringDuel");
-  if (!game || !pd || pd.type !== "ringDuel" || !ready) return null;
+  if (!game || !pd || pd.type !== "ringDuel" || !ready || !v.isMyDecision) return null;
   const cur = currentPlayer(game);
-  if (cur.isAI) return null;
   const bearer = game.players[pd.bearer];
   return (
     <div className="modal-mask">
@@ -62,8 +63,9 @@ export function RingDuelModal() {
 export function DestroyRingButton() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
+  const v = useViewer();
   if (!game) return null;
-  const me = humanOf(game);
+  const me = v.player;
   if (!me) return null;
   const gate = gateOf(game, me);
   const holding = game.ringBearer === me.id && me.position === ORODRUIN_TILE;

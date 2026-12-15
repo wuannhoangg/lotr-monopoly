@@ -64,6 +64,7 @@ export type IconName =
   | "mute"
   | "help"
   | "camera"
+  | "tour"
   | "chevDown"
   | "chevUp"
   | "chevLeft"
@@ -121,6 +122,7 @@ const RPG_FILES: Partial<Record<IconName, string>> = {
   mute: soundMute,
   help: helpSvg,
   camera: cameraSvg,
+  tour: spellPalantir, // the seeing stone: a view over the far lands
   chevDown: expandSvg,
   chevUp: collapseSvg,
   chronicle: logSvg,

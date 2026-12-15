@@ -32,6 +32,7 @@ const SHORTCUTS: [string, string][] = [
   ["H", "Mở/đóng bảng Anh hùng (đội quân, sách phép bằng vàng, đại chiêu)"],
   ["M", "Bật/tắt âm thanh"],
   ["C", "Đổi góc nhìn bàn cờ (Cố định / Tự do)"],
+  ["T", "Xem sân giữa: bay qua bản đồ Trung Địa (Esc hoặc nhấn chuột để bỏ qua)"],
   ["Esc", "Đóng bảng, hộp thoại, báo cáo trận đánh hoặc hướng dẫn"],
   ["← →  Enter", "Trong hướng dẫn: lùi, tiếp, bắt đầu chơi"],
 ];

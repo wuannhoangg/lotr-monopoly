@@ -73,19 +73,20 @@ export function castleOffset(index: number): { dx: number; dz: number } {
 }
 
 /** Piece slot offset (0-3) from the cell centre. Row cells: two slots on the outward half of the card and two near
- *  the centre line. Column cells: two slots in the yard (inner side of the card), two just inside the card edge. */
+ *  the centre line. Column cells: a 2x2 grid on the card's picture strip (its -x side), clear of the text. */
 export function pieceSlotOffset(index: number, slot: number): { dx: number; dz: number } {
   const s = cellSize(index);
   const o = outward(index);
   const k = ((slot % 4) + 4) % 4;
   if (s.kind === "column") {
-    const inner = -o.x; // toward the yard
-    const base = inner * (CORNER_W / 2 + 0.6);
+    // Column cards print the picture strip (about 1.4 wide) on their -x side and the name/price on the +x side, on
+    // both columns. Pieces stand on the picture strip, in a 2x2 grid, so they sit ON the card and never hide text.
+    const cx = -CORNER_W / 2 + 0.72;
     const pts = [
-      [base, -0.42],
-      [base, 0.42],
-      [base - inner * 1.0, -0.42],
-      [base - inner * 1.0, 0.42],
+      [cx - 0.27, -0.42],
+      [cx - 0.27, 0.42],
+      [cx + 0.27, -0.42],
+      [cx + 0.27, 0.42],
     ];
     return { dx: pts[k][0], dz: pts[k][1] };
   }

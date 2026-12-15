@@ -181,6 +181,8 @@ export function Piece({
   const gemRef = useRef<THREE.Mesh>(null);
   const auraRef = useRef<THREE.MeshBasicMaterial>(null);
   const bearerRef = useRef<THREE.Sprite>(null);
+  const haloRef = useRef<THREE.SpriteMaterial>(null);
+  const haloRingRef = useRef<THREE.MeshBasicMaterial>(null);
   const tlRef = useRef<ReturnType<typeof gsap.timeline> | null>(null);
   const prevPos = useRef(player.position);
   const trailClock = useRef(0);
@@ -486,7 +488,11 @@ export function Piece({
     }
 
     // aura under the current player; golden glow for the Ring bearer
-    if (auraRef.current) auraRef.current.opacity = f.isCurrent ? 0.5 + 0.25 * Math.sin(t * 3) : 0;
+    // every piece keeps its owner-coloured halo so players are easy to tell apart; the current player pulses brighter
+    const pulse = Math.sin(t * 3);
+    if (auraRef.current) auraRef.current.opacity = f.isCurrent ? 0.5 + 0.25 * pulse : 0.32;
+    if (haloRingRef.current) haloRingRef.current.opacity = f.isCurrent ? 0.7 + 0.2 * pulse : 0.38;
+    if (haloRef.current) haloRef.current.opacity = f.isCurrent ? 0.62 + 0.18 * pulse : 0.38;
     if (bearerRef.current) {
       bearerRef.current.material.opacity = f.isBearer ? 0.45 + 0.3 * Math.sin(t * 2.1 + ph) : 0;
     }
@@ -531,6 +537,30 @@ export function Piece({
             side={THREE.DoubleSide}
           />
         </mesh>
+        {/* owner-coloured halo: a wide ground ring and a soft glow behind the figure, always visible */}
+        <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
+          <ringGeometry args={[0.78, 1.02, 40]} />
+          <meshBasicMaterial
+            ref={haloRingRef}
+            color={player.color}
+            transparent
+            opacity={0.38}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+        <sprite scale={[3.0, 3.0, 1]} position={[0, 0.85, 0]} renderOrder={4}>
+          <spriteMaterial
+            ref={haloRef}
+            map={getGlowTex()}
+            color={player.color}
+            transparent
+            opacity={0.38}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </sprite>
         {/* golden glow (Ring bearer) */}
         <sprite ref={bearerRef} scale={[3.4, 3.4, 1]} position={[0, 1.1, 0]}>
           <spriteMaterial

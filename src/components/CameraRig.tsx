@@ -9,7 +9,7 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useStore } from "../store";
 import { tileCenter } from "./positions";
-import { getActiveFocus, getShakeEnvelope, getCinematic, cinematicFocus } from "../world/cameraApi";
+import { getActiveFocus, getShakeEnvelope, getCinematic, cinematicFocus, getTourPose, takeTourHandoff, publishRigPose } from "../world/cameraApi";
 import { FIXED_PAN_LIMIT, FIXED_TARGET, fixedFit, getCameraMode, type FixedFit } from "../world/cameraMode";
 
 const INTRO_DURATION = 3.4; // seconds
@@ -108,6 +108,9 @@ export function CameraRig() {
       return;
     }
 
+    // the pose rendered last frame: the yard tour returns to it when it ends (see world/yardTour.ts)
+    publishRigPose(camera.position, c.target);
+
     // mode switch: reset the pan target and the offset, set the controls for the mode, the lens shift for fixed
     if (appliedMode.current !== (fixed ? "fixed" : "free")) {
       appliedMode.current = fixed ? "fixed" : "free";
@@ -142,7 +145,11 @@ export function CameraRig() {
     // The mode pose is sampled while no cinematic is active, so it survives a cinematic intact and carries the
     // user's zoom (fixed) or orbit (free).
     const cin = getCinematic();
-    if (!cin && cinW.current === 0) {
+    const tp = getTourPose();
+    // the tour's exact end pose, once (the mode pose is then sampled from it, see world/yardTour.ts)
+    const ho = takeTourHandoff();
+    if (ho) camera.position.set(ho.px, ho.py, ho.pz);
+    if (!cin && cinW.current === 0 && !tp) {
       if (fixed && !gesture.current) {
         orbitOffset.current.copy(f.offset).multiplyScalar(fixedZoom.current);
       } else {
@@ -183,7 +190,8 @@ export function CameraRig() {
         gz += (focus.z - gz) * focus.blend;
       }
       target.current.set(gx, FIXED_TARGET.y, gz);
-      followCur.current.lerp(target.current, FOLLOW_LERP);
+      // frozen during the yard tour, so the follow point the tour returns to is the one the viewer had
+      if (!tp) followCur.current.lerp(target.current, FOLLOW_LERP);
     }
 
     // 3. cinematic dolly: blend between the mode pose and the cinematic shot
@@ -225,6 +233,16 @@ export function CameraRig() {
       c.target.copy(followCur.current);
       // keep the mode's offset (controls.update below re-derives the pose from it)
       camera.position.copy(followCur.current).add(orbitOffset.current);
+    }
+
+    // 3b. yard tour: its shot replaces the pose while it runs. The controls are not updated and their target is kept,
+    // so the mode pose is intact when the tour hands the camera back.
+    if (tp) {
+      c.enabled = false;
+      shakeOffset.current.set(0, 0, 0);
+      camera.position.set(tp.px, tp.py, tp.pz);
+      camera.lookAt(tp.lx, tp.ly, tp.lz);
+      return;
     }
 
     // 4. shake: pure translation of camera + target so the orbit angle is preserved

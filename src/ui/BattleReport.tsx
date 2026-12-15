@@ -11,27 +11,55 @@ import { Corners } from "./Ornaments";
 import { PowerBars, SquadList } from "./WarCommon";
 import { squadText } from "./warLogic";
 import { isTypingTarget } from "./keyGuard";
+import { useViewer } from "./viewer";
 
 /** Khoảng nghỉ (ms) sau khi cinematic kết thúc trước khi hiện báo cáo */
 const REPORT_DELAY_MS = 400;
+/** Dòng tóm tắt cho người không tham gia trận (mạng): hiện rồi tự tắt */
+const LINE_MS = 4000;
 
 export function BattleReport() {
   const game = useStore((s) => s.game);
   const busy = useStore((s) => s.fxBusy);
+  const v = useViewer();
   const seq = game?.eventSeq ?? 0;
   /** Trận vừa xảy ra, đang chờ cinematic chạy xong */
   const [queued, setQueued] = useState<BattleResult | null>(null);
   const [report, setReport] = useState<BattleResult | null>(null);
+  /** Network game, a battle I was not in: one line only, no report */
+  const [line, setLine] = useState<string | null>(null);
 
   useEffect(() => {
     const ev = game?.events.find((e) => e.type === "battle");
     if (!game || !ev || ev.type !== "battle") return;
     const r = ev.result;
-    const humanIn = !game.players[r.attacker].isAI || !game.players[r.defender].isAI;
-    if (humanIn) setQueued(r);
+    if (!v.isNet) {
+      // local game: any battle with a human in it gets the full report (unchanged)
+      const humanIn = !game.players[r.attacker].isAI || !game.players[r.defender].isAI;
+      if (humanIn) setQueued(r);
+    } else {
+      // network game: the full report only for the viewer's own battle, the others read one line
+      const involved = v.id !== null && !game.players[v.id].isAI && (r.attacker === v.id || r.defender === v.id);
+      if (involved) setQueued(r);
+      else
+        setLine(
+          S.viewer.battleLine(
+            game.players[r.attacker].name,
+            game.players[r.defender].name,
+            tileAt(r.tile).name,
+            r.captured,
+          ),
+        );
+    }
     // chỉ phản ứng khi có lô sự kiện mới
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seq]);
+
+  useEffect(() => {
+    if (!line) return;
+    const t = window.setTimeout(() => setLine(null), LINE_MS);
+    return () => window.clearTimeout(t);
+  }, [line]);
 
   // Hiện báo cáo khi hàng đợi cinematic đã trống (fxBusy = false), sau một nhịp nghỉ
   useEffect(() => {
@@ -54,7 +82,14 @@ export function BattleReport() {
     return () => window.removeEventListener("keydown", onKey);
   }, [report]);
 
-  if (!game || !report) return null;
+  if (!game) return null;
+  if (!report) {
+    return line ? (
+      <div className="battle-line" role="status" aria-live="polite">
+        {line}
+      </div>
+    ) : null;
+  }
   const att = game.players[report.attacker];
   const def = game.players[report.defender];
   const t = tileAt(report.tile);

@@ -10,7 +10,8 @@ import { squadsTotal } from "../game/units";
 import { PIECE_INFO, S, money } from "./strings";
 import { Icon, spellIcon } from "./icons";
 import { SquadList, Pips } from "./WarCommon";
-import { gateOf, humanOf } from "./warLogic";
+import { gateOf } from "./warLogic";
+import { useViewer } from "./viewer";
 
 const TIER_LABEL: Record<1 | 2 | 3, string> = {
   1: "Phép nhỏ",
@@ -58,8 +59,10 @@ export function HeroContent() {
   const [tPlayer, setTPlayer] = useState<number | null>(null);
   const [tTile, setTTile] = useState<number | null>(null);
   const [ultTarget, setUltTarget] = useState<number | null>(null);
+  const v = useViewer();
   if (!game) return null;
-  const me = humanOf(game);
+  // the viewer's own hero, army and spells (never the player on turn's)
+  const me = v.player;
   if (!me) return null;
   const gate = gateOf(game, me);
   const rivals = rivalsOf(game, me);

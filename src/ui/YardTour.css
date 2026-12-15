@@ -1,0 +1,92 @@
+/* Xem sân giữa: caption plate at the bottom centre (above the action bar) and its button. */
+.yt-plate {
+  position: fixed;
+  left: 50%;
+  bottom: 124px;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(600px, 92vw);
+  padding: 8px 8px 8px 20px;
+  border: 1px solid rgba(242, 210, 122, 0.55);
+  border-radius: 10px;
+  background: rgba(20, 12, 5, 0.84);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.35s ease,
+    visibility 0.35s;
+}
+.yt-plate.is-on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.yt-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.yt-caption {
+  font-family: var(--font-body, serif);
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.35;
+  color: #f6e7bf;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  white-space: nowrap;
+}
+.yt-caption.is-shown {
+  opacity: 1;
+}
+.yt-step {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--gold-lt, #f2d27a);
+  opacity: 0.8;
+}
+.yt-skip {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #f6e7bf;
+  background: rgba(242, 210, 122, 0.12);
+  border: 1px solid rgba(242, 210, 122, 0.45);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.yt-skip:hover,
+.yt-skip:focus-visible {
+  background: rgba(242, 210, 122, 0.25);
+}
+.yt-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.yt-btn.active {
+  border-color: var(--gold-lt, #f2d27a);
+  box-shadow: 0 0 12px rgba(242, 210, 122, 0.6);
+}
+
+/* Phones: the action bar is taller and the caption must clear it */
+@media (max-width: 680px) {
+  .yt-plate {
+    bottom: 176px;
+    max-width: 94vw;
+    padding: 6px 6px 6px 14px;
+    gap: 10px;
+  }
+  .yt-caption {
+    font-size: 15px;
+    white-space: normal;
+  }
+}

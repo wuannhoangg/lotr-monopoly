@@ -13,10 +13,13 @@ import { RingIcon } from "./Ornaments";
 import { DestroyRingButton, RingBanners } from "./RingUi";
 import { NarratorCaption, WorldEventBanner } from "./Director";
 import { RulesModal } from "./RulesModal";
-import { humanOf, type DockKind } from "./warLogic";
+import type { DockKind } from "./warLogic";
+import { useViewer } from "./viewer";
+import { DecisionBanner } from "./DecisionBanner";
 import { Icon, type IconName } from "./icons";
 import { isSmallScreen, useUiFlag } from "./uiPrefs";
 import { CameraToggle } from "./CameraToggle";
+import { YardTourButton, YardTourOverlay } from "./YardTour";
 import { useFxSettled } from "./useFxSettled";
 import { useVoice } from "../net/voiceStore";
 import { useLobby } from "../net/lobbyStore";
@@ -62,13 +65,16 @@ export function Hud({
   // voice: the speaking ring goes on the player whose seat is talking (seats map to player ids in network games)
   const speakingSeats = useVoice((s) => s.speakingSeats);
   const gameSeats = useLobby((s) => s.gameSeats);
+  const v = useViewer();
   if (!game) return null;
   const cur = currentPlayer(game);
   const busy = !!game.pending || !!game.trade;
-  const humanTurn = !cur.isAI && !cur.bankrupt && game.phase !== "gameover";
+  // "my turn" is the viewer's: in a network game only the seat on turn sees the turn badge and may act
+  const humanTurn = v.isMyTurn;
   const canAct = humanTurn && !busy;
   const bearer = game.ringBearer !== null ? game.players[game.ringBearer] : null;
-  const me = humanOf(game);
+  // the viewer's own tile and holdings (info panels), never the player on turn's
+  const me = v.player;
   const onOwnTile = !!me && game.tiles[me.position].owner === me.id;
 
   return (
@@ -101,10 +107,17 @@ export function Hud({
           const activeBuffs = p.buffs.filter((b) => b.rounds > 0);
           const active = game.current === p.id && game.phase !== "gameover";
           const talking = gameSeats[p.id] !== undefined && speakingSeats.includes(gameSeats[p.id]);
-          const cls = "panel player-card" + (active ? " active" : "") + (p.bankrupt ? " dead" : "") + (talking ? " voice-speaking" : "");
+          // "Bạn" marks the viewer's own card in a network game; "active" marks whose turn it is
+          const isMe = v.isNet && v.id === p.id;
+          const cls =
+            "panel player-card" +
+            (active ? " active" : "") +
+            (isMe ? " is-me" : "") +
+            (p.bankrupt ? " dead" : "") +
+            (talking ? " voice-speaking" : "");
           if (!leftOpen) {
             return (
-              <div key={p.id} className={cls + " mini"} title={`${p.name}: ${money(p.cash)}`}>
+              <div key={p.id} className={cls + " mini"} title={`${p.name}: ${money(p.cash)}${isMe ? ` · ${S.viewer.you}` : ""}`}>
                 <div className="avatar" style={{ borderColor: p.color }}>
                   {info.icon}
                 </div>
@@ -122,6 +135,7 @@ export function Hud({
                 <div className="player-name" style={{ color: p.color }}>
                   {p.name}
                   {p.isAI ? ` · ${S.hud.aiMark}` : ""}
+                  {isMe && <span className="you-tag">{` · ${S.viewer.you}`}</span>}
                   {persona && (
                     <span className="player-persona" title={persona.desc}>
                       {" "}
@@ -207,13 +221,17 @@ export function Hud({
       <div className="hud-stack">
         <WorldEventBanner />
         <RingBanners />
+        <DecisionBanner />
       </div>
 
       {/* Lời dẫn chuyện (Gandalf) phía dưới giữa màn hình */}
       <NarratorCaption />
+      {/* Xem sân giữa: caption plate and its skip button (the button is in the tools below) */}
+      <YardTourOverlay />
 
-      {/* Top-right tools: camera mode, rules, sound, settings */}
+      {/* Top-right tools: centre-yard tour, camera mode, rules, sound, settings */}
       <div className="hud-tools">
+        <YardTourButton />
         <CameraToggle />
         <button className="panel mute-btn help-btn" onClick={() => setHelpOpen(true)} title={S.hud.help} aria-label={S.hud.help}>
           <Icon name="help" size={18} />
@@ -241,7 +259,7 @@ export function Hud({
         />
       )}
 
-      {/* Bottom action bar (collapsible to a handle). Hotkeys: F fortress, H hero, M mute, C camera, Esc close. */}
+      {/* Bottom action bar (collapsible to a handle). Hotkeys: F fortress, H hero, M mute, C camera, T yard tour, Esc close. */}
       {game.phase !== "gameover" &&
         (barOpen ? (
           <div className="panel oak action-bar" role="toolbar" aria-label="Hành động">
@@ -267,7 +285,13 @@ export function Hud({
             )}
             <ActionButton icon="card" label={S.hud.card} onClick={onCard} />
             <ActionButton icon="trade" label={S.hud.trade} disabled={!canAct} onClick={onTrade} />
-            <ActionButton icon="build" label={S.hud.build} disabled={!canAct} onClick={onManage} />
+            {/* during a debt the owed money is raised by mortgage or demolition in this panel (the engine refuses new buildings) */}
+            <ActionButton
+              icon="build"
+              label={S.hud.build}
+              disabled={!canAct && !(humanTurn && game.pending?.type === "debt")}
+              onClick={onManage}
+            />
             <ActionButton
               icon="fort"
               label={S.war.hud.fortress}
@@ -316,7 +340,7 @@ export function Hud({
           </div>
         )}
         <DestroyRingButton />
-        {game.pending?.type === "debt" && humanTurn && debtReady && (
+        {game.pending?.type === "debt" && v.isMyDecision && debtReady && (
           <div className="debt-banner">
             ⚠️ {S.hud.debt(game.pending.amount)}
             {game.pending.creditor !== null &&

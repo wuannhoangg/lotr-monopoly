@@ -8,14 +8,17 @@ import { ARMY_CAP } from "../game/balance";
 import { STANCE_LABEL, recruitableUnits, squadsTotal } from "../game/units";
 import { money, S } from "./strings";
 import { ClassBadge, Pips, SquadList } from "./WarCommon";
-import { STANCES, counterText, gateOf, humanOf, stanceEdges, tacticList } from "./warLogic";
+import { STANCES, counterText, gateOf, stanceEdges, tacticList } from "./warLogic";
+import { useViewer } from "./viewer";
 
 export function FortressContent() {
   const game = useStore((s) => s.game);
   const dispatch = useStore((s) => s.dispatch);
+  const v = useViewer();
   const [to, setTo] = useState<"garrison" | "army">("garrison");
   if (!game) return null;
-  const me = humanOf(game);
+  // the viewer's own fortress and army (never the player on turn's)
+  const me = v.player;
   if (!me) return null;
   const gate = gateOf(game, me);
   const tile = me.position;
