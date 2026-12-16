@@ -4,6 +4,8 @@ export const NET_TEXT = {
   noRoom: (code: string) => `Không tìm thấy phòng ${code}. Kiểm tra mã hoặc thử lại.`,
   invalidCode: "Mã phòng không hợp lệ.",
   joinTimeout: (code: string) => `Không vào được phòng ${code}. Mạng chậm hoặc chủ phòng đang offline. Thử lại.`,
+  /** Guest: the join screen spinner line (join budget is DEFAULT_TIMING.joinTimeoutMs = 20 s) */
+  joinProgress: "Đang kết nối… có thể mất vài giây nếu mạng yếu (tối đa 20 giây).",
   forbiddenChars: (chars: string[]) => `Mã không có ký tự ${chars.join(", ")}, thử ký tự khác.`,
   full: "Phòng đã đủ người.",
   started: "Ván đã bắt đầu, không thể vào phòng.",
@@ -27,7 +29,10 @@ export const NET_TEXT = {
   peerLost: (name: string) => `${name} mất kết nối. Giữ ghế 30 giây.`,
   peerAi: (name: string) => `${name} đã rời, AI tiếp quản.`,
   peerBack: (name: string) => `${name} đã kết nối lại.`,
-  directFailed: "Không thiết lập được kết nối trực tiếp. Thử mạng khác.",
+  /** Guest: timeout or ICE failure (no direct WebRTC path to the host). */
+  directFailed: "Không thiết lập được kết nối trực tiếp với chủ phòng. Thử đổi sang WiFi, hoặc nhờ chủ phòng gửi lại mã.",
+  /** Guest: another tab took the same seat with the saved token (the newest tab wins). */
+  replaced: "Ghế này đã được mở ở một tab khác. Tab này đã rời phòng.",
   timeout: "Chủ phòng không phản hồi. Thử lại sau.",
   // --- chat ---
   chatSystem: "Hệ thống",

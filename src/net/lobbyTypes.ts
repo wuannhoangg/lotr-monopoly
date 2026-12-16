@@ -17,6 +17,8 @@ export interface LinkInfo {
   phase: LinkPhase;
   /** epoch ms when the phase ends (countdown), or null */
   until: number | null;
+  /** Guest "away": epoch ms when the host was first seen as away (used for the "Rời phòng" escape after ~25 s) */
+  since?: number | null;
 }
 export const LINK_OK: LinkInfo = { phase: "ok", until: null };
 

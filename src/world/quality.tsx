@@ -76,6 +76,10 @@ function emit() {
 }
 
 export function setQuality(next: QualitySetting): void {
+  // Prefs are re-applied whenever any preference changes (volume, music...). The same setting again is a no-op:
+  // resetting "auto" to DEFAULT_START would bounce the Canvas back to "med" (rebuilding targets) while the
+  // governor has the device on "low"/"high", only for the governor to step down again a moment later.
+  if (next === setting) return;
   setting = next;
   if (next !== "auto") level = next;
   else level = DEFAULT_START;
@@ -114,6 +118,9 @@ export function QualityGovernor() {
   const acc = useRef({ downT: 0, downN: 0, upT: 0, upN: 0, pause: WARMUP_SECONDS });
   useFrame((_, dt) => {
     const w = acc.current;
+    // Skip hitch frames and the first frame after the tab returns (dt can be seconds): they are not the device's
+    // steady frame rate and would otherwise drag a 3 s window below the step-down threshold.
+    if (!(dt > 0) || dt > 0.25) return;
     if (w.pause > 0) {
       w.pause -= dt;
       return;

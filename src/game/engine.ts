@@ -171,6 +171,7 @@ export function createGame(configs: PlayerConfig[], rng: Rng): GameState {
     rejectedTrades: [],
     chanceDeck: shuffled(CHANCE_CARDS.length, rng),
     communityDeck: shuffled(COMMUNITY_CARDS.length, rng),
+    removedCards: { chance: [], community: [] },
     worldEvent: null,
     director: { lastEventTurn: 0, lastAidTurn: -999, lastLeaderTurn: -999, nextTithe: false },
   };
@@ -197,6 +198,9 @@ function clone(s: GameState): GameState {
     rejectedTrades: [...s.rejectedTrades],
     chanceDeck: [...s.chanceDeck],
     communityDeck: [...s.communityDeck],
+    removedCards: s.removedCards
+      ? { chance: [...s.removedCards.chance], community: [...s.removedCards.community] }
+      : undefined,
     pending: s.pending
       ? s.pending.type === "auction"
         ? { ...s.pending, passed: [...s.pending.passed] }
@@ -258,8 +262,8 @@ export function netWorth(s: GameState, p: Player): number {
     v += mortgageValue(i);
     if (t.kind === "street") {
       const hc = t.houseCost ?? 0;
-      const n = ts.houses === 5 ? 4 : ts.houses;
-      v += (n * hc) / 2 + (ts.houses === 5 ? hc / 2 : 0) * 5; // hotel ~ 4 houses + difference, valued at half price
+      // every building level is worth half its build cost; a fortress (5) counts as 5 levels, like maxRaisable
+      v += (Math.min(ts.houses, 5) * hc) / 2;
     }
   }
   return v;
@@ -404,15 +408,28 @@ function checkWinner(s: GameState) {
   }
 }
 
-/** After a raising action, automatically settle a suspended debt if the player can now pay */
-function settleDebt(s: GameState, p: Player) {
+/**
+ * After a raising action, automatically settle a suspended debt if the player can now pay.
+ * Optional debt metadata: `creditorShare` splits the payment between the creditor and the bank (cursed-gold rent),
+ * `freesFromJail` releases a player who just paid the jail fine, `jailMoveSteps` moves a player forced out of jail
+ * on the third failed roll once the fine is settled.
+ */
+function settleDebt(s: GameState, p: Player, rng: Rng) {
   if (s.pending?.type !== "debt") return;
   const d = s.pending;
-  if (p.cash >= d.amount) {
-    p.cash -= d.amount;
-    credit(s, d.creditor, d.amount);
-    log(s, `${p.name} đã gom đủ ${d.amount}, khoản nợ được thanh toán.`);
-    s.pending = null;
+  if (p.cash < d.amount) return;
+  p.cash -= d.amount;
+  credit(s, d.creditor, d.creditorShare ?? d.amount);
+  log(s, `${p.name} đã gom đủ ${d.amount}, khoản nợ được thanh toán.`);
+  s.pending = null;
+  if (d.freesFromJail && p.inJail) {
+    p.inJail = false;
+    p.jailTurns = 0;
+    emit(s, { type: "freed", player: p.id });
+    log(s, `${p.name} đã nộp phạt ${JAIL_FINE} và ra khỏi ngục, có thể gieo xúc xắc.`);
+  } else if (d.jailMoveSteps !== undefined && !p.bankrupt) {
+    s.phase = "action";
+    movePlayer(s, p, d.jailMoveSteps, true, true, rng);
   }
 }
 
@@ -436,6 +453,11 @@ function applyRingCorruption(s: GameState) {
   const holder = s.ringBearer;
   if (holder === null) return;
   const p = s.players[holder];
+  if (p.inJail) {
+    // a jailed player cannot hold the Ring (LUAT-CHOI.md §16); covers old saves / hand-built states
+    loseRing(s);
+    return;
+  }
   const toll = corruptionToll(p, RING_CORRUPTION * (s.ringQuest ? QUEST_CORRUPTION_MULT : 1));
   if (p.cash >= toll) {
     p.cash -= toll;
@@ -465,6 +487,8 @@ function turnStartBuffs(s: GameState, p: Player) {
 // ---------------------------------------------------------------- Movement / landing
 
 function sendToJail(s: GameState, p: Player) {
+  // Every way into jail (Eye of Sauron, jail cards, three doubles) costs the Ring (LUAT-CHOI.md §16)
+  if (s.ringBearer === p.id) loseRing(s);
   const from = p.position;
   p.position = JAIL_INDEX;
   p.inJail = true;
@@ -539,9 +563,18 @@ function payRentAt(s: GameState, p: Player) {
   } else if (p.cash >= rent) {
     p.cash -= rent;
     owner.cash += received;
+  } else if (p.cash + maxRaisable(s, p) < rent) {
+    // insolvent: bankruptcy goes to the creditor (the cursed owner still receives the debtor's assets)
+    bankrupt(s, p, received > 0 ? ts.owner : null);
   } else {
-    // shortfall with a cursed owner: the debt settles to the bank (the owner's share is forfeit)
-    charge(s, p, rent, null);
+    // shortfall with a cursed owner: the full rent is owed to the owner as a debt; the owner's share goes to them
+    // and the rest to the bank when the debt is settled (same creditor mechanism as ordinary rent)
+    s.pending = {
+      type: "debt",
+      amount: rent,
+      creditor: received > 0 ? ts.owner : null,
+      creditorShare: received,
+    };
   }
 }
 
@@ -554,8 +587,7 @@ function resolveLanding(s: GameState, p: Player, rng: Rng) {
     case "parking":
       break;
     case "gotojail":
-      // Landing on the Eye of Sauron while bearing the Ring costs the Ring
-      if (s.ringBearer === p.id) loseRing(s);
+      // sendToJail also takes the Ring from a bearer (LUAT-CHOI.md §16)
       sendToJail(s, p);
       break;
     case "tax": {
@@ -609,9 +641,13 @@ function resolveLanding(s: GameState, p: Player, rng: Rng) {
 
 function drawCard(s: GameState, p: Player, deck: "chance" | "community", rng: Rng) {
   const queue = deck === "chance" ? s.chanceDeck : s.communityDeck;
+  // old saves may lack removedCards; lazily create it on the cloned state
+  const removed = s.removedCards ?? (s.removedCards = { chance: [], community: [] });
+  const removedList = deck === "chance" ? removed.chance : removed.community;
   if (queue.length === 0) {
     const n = deck === "chance" ? CHANCE_CARDS.length : COMMUNITY_CARDS.length;
-    queue.push(...shuffled(n, rng));
+    // reshuffling must not reintroduce jail cards already held by a player (they never return to the deck)
+    queue.push(...shuffled(n, rng).filter((i) => !removedList.includes(i)));
   }
   const idx = queue.shift()!;
   const card: CardDef = (deck === "chance" ? CHANCE_CARDS : COMMUNITY_CARDS)[idx];
@@ -619,8 +655,12 @@ function drawCard(s: GameState, p: Player, deck: "chance" | "community", rng: Rn
   s.lastCard = { deck, text: card.text };
   emit(s, { type: "card", player: p.id, deck, text: card.text });
   log(s, `🃏 ${p.name} rút thẻ ${deckName}: “${card.text}”`);
-  // A jail card is not returned to the deck; every other card goes back to the bottom
-  if (card.effect.kind !== "jailCard") queue.push(idx);
+  // A jail card leaves the deck for good (held by the player); every other card goes back to the bottom
+  if (card.effect.kind === "jailCard") {
+    if (!removedList.includes(idx)) removedList.push(idx);
+  } else {
+    queue.push(idx);
+  }
 
   const e = card.effect;
   switch (e.kind) {
@@ -770,6 +810,19 @@ export function canMortgage(s: GameState, p: Player, tile: number): boolean {
 
 // ---------------------------------------------------------------- War helpers
 
+/**
+ * Build/sell/mortgage/unmortgage: allowed in the roll and action phases (before or after the dice, as in standard
+ * Monopoly and matching the HUD buttons), or while raising funds for a suspended debt (e.g. the jail fine).
+ * Refused when the game is over, the current player is bankrupt, a trade is pending, or another decision is pending
+ * (buy / auction / siege / ringDuel); a pending debt is the only pending state that still allows asset management.
+ */
+function canManageAssets(s: GameState): boolean {
+  if (s.phase === "gameover" || currentPlayer(s).bankrupt) return false;
+  if (s.trade) return false;
+  if (s.pending && s.pending.type !== "debt") return false;
+  return s.phase === "roll" || s.phase === "action" || s.pending?.type === "debt";
+}
+
 /** Why the current player cannot take a hero action right now (null = allowed). */
 function actionGate(s: GameState): string | null {
   if (s.pending) return "Đang có lựa chọn chờ xử lý.";
@@ -821,6 +874,7 @@ function advanceTurn(s: GameState, rng: Rng): void {
     s.phase = "roll";
     s.dice = null;
     s.doublesCount = 0;
+    s.jailFreedByDouble = false;
     s.rejectedTrades = [];
     log(s, `—— Đến lượt ${next.name} (vòng ${s.turnNumber}) ——`);
     beginOwnTurn(s, idx);
@@ -946,13 +1000,16 @@ function isWellFormed(a: Action): boolean {
     case "ultimate":
       return a.targetPlayer === undefined || Number.isInteger(a.targetPlayer);
     case "proposeTrade": {
-      const o = a.offer;
-      const money = (x: number) => Number.isInteger(x) && x >= 0 && x < 1e9;
+      const o = a.offer as Partial<TradeOffer> | null | undefined;
+      if (!o || typeof o !== "object") return false;
+      const money = (x: unknown) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 1e9;
       return (
         Number.isInteger(o.from) &&
         Number.isInteger(o.to) &&
         money(o.cashFrom) &&
         money(o.cashTo) &&
+        Array.isArray(o.tilesFrom) &&
+        Array.isArray(o.tilesTo) &&
         o.tilesFrom.every(isTileIndex) &&
         o.tilesTo.every(isTileIndex)
       );
@@ -960,6 +1017,22 @@ function isWellFormed(a: Action): boolean {
     default:
       return true;
   }
+}
+
+/** The state fields that are bookkeeping only: a refused action still resets `events` and appends a log line. */
+function stateFingerprint(s: GameState): string {
+  return JSON.stringify({ ...s, events: [], eventSeq: 0, log: [], logSeq: 0 });
+}
+
+/**
+ * True when `next` differs from `prev` in gameplay state (the action was accepted and had an effect).
+ * Ignores the per-action event batch (events / eventSeq) and the log bookkeeping (log / logSeq), so a refused
+ * action (which returns a fresh copy with the events reset and a refusal line logged) reports false.
+ * Use this instead of comparing whole-state JSON in the AI guard, the network host and tests.
+ */
+export function actionChangedState(prev: GameState, next: GameState): boolean {
+  if (prev === next) return false;
+  return stateFingerprint(prev) !== stateFingerprint(next);
 }
 
 export function applyAction(prev: GameState, action: Action, rng: Rng): GameState {
@@ -988,6 +1061,7 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
         if (isDouble) {
           p.inJail = false;
           p.jailTurns = 0;
+          s.jailFreedByDouble = true; // escaping by doubles moves the player but gives no extra roll (standard Monopoly)
           emit(s, { type: "freed", player: p.id });
           log(s, `${p.name} tung được đôi, thoát khỏi ngục!`);
           s.phase = "action";
@@ -1000,15 +1074,22 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
             p.jailTurns = 0;
             emit(s, { type: "freed", player: p.id });
             charge(s, p, JAIL_FINE, null);
-            const pd = s.pending as Pending | null; // charge may suspend a debt; avoid TS narrowing
             if (p.bankrupt) {
               if (s.winner === null) s.phase = "action"; // let the turn end normally (a decided game stays over)
-            } else if (!pd || pd.type !== "debt") {
+            } else {
               s.phase = "action";
-              movePlayer(s, p, d1 + d2, true, true, rng);
+              const debt = s.pending as Pending | null; // charge may suspend a debt; avoid TS narrowing
+              if (debt?.type === "debt") {
+                // the fine is owed: the forced move happens once the debt is settled (see settleDebt)
+                debt.jailMoveSteps = d1 + d2;
+              } else {
+                movePlayer(s, p, d1 + d2, true, true, rng);
+              }
             }
           } else {
             log(s, `${p.name} chưa tung được đôi (lần ${p.jailTurns}), tiếp tục chịu giam.`);
+            // one roll per jail turn: a failed attempt ends the roll phase (the turn moves on via endTurn)
+            s.phase = "action";
           }
         }
         break;
@@ -1093,7 +1174,8 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
     }
 
     case "build": {
-      // no building while a debt is pending: the owed money must be raised first
+      // allowed before or after the dice (roll/action); no building while a debt is pending either
+      if (!canManageAssets(s)) break;
       if (p.bankrupt || s.pending || s.trade) break;
       if (!canBuild(s, p, action.tile)) break;
       const t = tileAt(action.tile);
@@ -1104,31 +1186,34 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
       const what = level === 5 ? "khách sạn (thành trì)" : "công trình";
       emit(s, { type: "build", player: p.id, tile: action.tile, level });
       log(s, `🏗️ ${p.name} xây một ${what} ở ${t.name} (chi ${cost} vàng).`);
-      settleDebt(s, p);
+      settleDebt(s, p, rng);
       break;
     }
 
     case "sellHouse": {
+      if (!canManageAssets(s)) break;
       if (!canSellHouse(s, p, action.tile)) break;
       const t = tileAt(action.tile);
       s.tiles[action.tile].houses -= 1;
       p.cash += Math.floor(t.houseCost! / 2);
       emit(s, { type: "sellBuilding", player: p.id, tile: action.tile, level: s.tiles[action.tile].houses });
       log(s, `${p.name} bán một công trình ở ${t.name} (thu về ${Math.floor(t.houseCost! / 2)} vàng).`);
-      settleDebt(s, p);
+      settleDebt(s, p, rng);
       break;
     }
 
     case "mortgage": {
+      if (!canManageAssets(s)) break;
       if (!canMortgage(s, p, action.tile)) break;
       s.tiles[action.tile].mortgaged = true;
       p.cash += mortgageValue(action.tile);
       log(s, `📜 ${p.name} thế chấp ${tileAt(action.tile).name}, nhận ${mortgageValue(action.tile)} vàng.`);
-      settleDebt(s, p);
+      settleDebt(s, p, rng);
       break;
     }
 
     case "unmortgage": {
+      if (!canManageAssets(s)) break;
       const ts = s.tiles[action.tile];
       if (ts.owner !== p.id || !ts.mortgaged || s.pending) break;
       const cost = unmortgageCost(action.tile);
@@ -1136,13 +1221,19 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
       p.cash -= cost;
       ts.mortgaged = false;
       log(s, `${p.name} chuộc lại ${tileAt(action.tile).name} (trả ${cost} vàng).`);
+      settleDebt(s, p, rng);
       break;
     }
 
     case "payJailFine": {
       if (s.phase !== "roll" || !p.inJail || s.pending) break;
       charge(s, p, JAIL_FINE, null);
-      if (!s.pending && !p.bankrupt) {
+      if (p.bankrupt) break;
+      const raisedDebt = s.pending as Pending | null; // charge may suspend a debt; avoid TS narrowing
+      if (raisedDebt?.type === "debt") {
+        // the fine is suspended as a debt: the player is released once it is settled (see settleDebt)
+        raisedDebt.freesFromJail = true;
+      } else {
         p.inJail = false;
         p.jailTurns = 0;
         emit(s, { type: "freed", player: p.id });
@@ -1193,8 +1284,8 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
     case "endTurn": {
       if (s.phase !== "action" || s.pending || s.trade) break;
       s.lastCard = null;
-      // doubles and not jailed -> roll again
-      if (s.dice && s.dice[0] === s.dice[1] && !p.inJail && !p.bankrupt) {
+      // doubles and not jailed -> roll again (but escaping jail with doubles gives no extra roll)
+      if (s.dice && s.dice[0] === s.dice[1] && !p.inJail && !p.bankrupt && !s.jailFreedByDouble) {
         s.phase = "roll";
         log(s, `${p.name} tung đôi, được đi thêm một lượt!`);
         break;
@@ -1205,8 +1296,9 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
         s.phase = "roll";
         s.dice = null;
         s.doublesCount = 0;
+        s.jailFreedByDouble = false;
         beginOwnTurn(s, p.id);
-        log(s, `⏳ ${p.name} đi thêm một lượt nhờ Thời Gian Ngưng Đọng.`);
+        log(s, `⏳ ${p.name} đi thêm một lượt nhờ Thời Gian Ngưng Động.`);
         break;
       }
       advanceTurn(s, rng);
@@ -1360,7 +1452,7 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
   }
   // safety net: a suspended debt whose debtor can now pay (cash arrived by trade, card, aid...) settles at once,
   // otherwise nothing would ever clear it (no pay action exists, only the raising actions settle it)
-  if (s.pending?.type === "debt" && !s.players[s.current].bankrupt) settleDebt(s, s.players[s.current]);
+  if (s.pending?.type === "debt" && !s.players[s.current].bankrupt) settleDebt(s, s.players[s.current], rng);
   syncNazgul(s); // the Nazgûl spawns when a Ring bearer appears and despawns when the Ring is gone
   trimOverflow(s);
   if (s.winner !== null) s.phase = "gameover"; // a decided game never resumes play

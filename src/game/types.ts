@@ -186,7 +186,17 @@ export type Pending =
       passed: number[]; // player ids
       turn: number; // player id whose bid turn it is
     }
-  | { type: "debt"; amount: number; creditor: number | null } // null = bank
+  | {
+      type: "debt";
+      amount: number;
+      creditor: number | null; // null = bank
+      /** Optional portion of `amount` paid to the creditor; the rest goes to the bank (cursed-gold rent). Default = amount. */
+      creditorShare?: number;
+      /** Optional: the debt is the jail fine; the payer leaves jail when it is settled (used at roll phase). */
+      freesFromJail?: boolean;
+      /** Optional: forced move (steps) after the third failed jail roll, executed once the fine debt is settled. */
+      jailMoveSteps?: number;
+    }
   /**
    * The current player stands on an opponent's UNPROTECTED tile: must choose payRent or invade.
    * `scouted` = the defender stance if it was revealed (by action `scout`, hero level>=3 or a spell), else null.
@@ -303,6 +313,10 @@ export interface GameState {
   rejectedTrades: string[];
   chanceDeck: number[]; // remaining card index queue
   communityDeck: number[];
+  /** Card indices permanently removed from each deck (drawn get-out-of-jail cards held by players). Optional: missing = none. */
+  removedCards?: { chance: number[]; community: number[] };
+  /** Set when the current player escaped jail by rolling doubles this turn: no extra roll from that double. Optional. */
+  jailFreedByDouble?: boolean;
   /** Active global world event (3 rounds) or null */
   worldEvent: { id: WorldEventId; roundsLeft: number } | null;
   /** Game Master bookkeeping: turn numbers of its last triggers (see src/game/director.ts) */

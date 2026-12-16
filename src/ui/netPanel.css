@@ -452,16 +452,20 @@
   }
 }
 
-/* ---------- Điện thoại: tấm kéo từ trên thanh hành động, rộng hết màn hình, cao tối đa 40% ---------- */
-@media (max-width: 680px) {
+/* ---------- Điện thoại dọc: tấm kéo từ trên thanh hành động, rộng hết màn hình, cao tối đa 40% ----------
+   Chỉ áp dụng cho màn dọc (orientation: portrait): trước đây rule này cũng khớp landscape hẹp (568–680 px) và
+   ghi đè bottom/left/right của bố cục landscape, làm tấm chat chồng lên thanh hành động và bị cuộn mất nút đóng.
+   Thanh hành động dọc cao ~167 px + lề 8 px (đỉnh cách đáy ~179 px): đặt đáy tấm ở 184 px + safe-area để không đè. */
+@media (orientation: portrait) and (max-width: 680px) {
   .chat-game {
-    bottom: 168px; /* the round buttons sit above the phone action bar (about 150 px high) */
+    bottom: calc(188px + var(--sab)); /* the round buttons sit above the phone action bar (~179 px from the bottom) */
   }
   .chat-game .net-panel {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 160px;
+    top: auto;
+    bottom: calc(184px + var(--sab));
     width: auto;
     height: auto;
     max-height: 40vh;
@@ -469,6 +473,88 @@
     z-index: 9;
   }
   .vp-row {
-    grid-template-columns: 10px minmax(0, 1fr) 64px 26px;
+    grid-template-columns: 10px minmax(0, 1fr) 64px 36px;
+  }
+}
+
+/* ---------- Điện thoại: nút đóng và vùng chạm của bảng chat/voice >= 36 px ---------- */
+@media (max-height: 500px) and (orientation: landscape), (orientation: portrait) and (max-width: 680px) {
+  /* .app đặt trước để thắng rule .chat-game .net-panel trong phone.css (nạp sau netPanel.css) */
+  .app .chat-game .chat-x {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .app .chat-game .chat-x svg {
+    width: 14px;
+    height: 14px;
+  }
+  .app .chat-game .net-tab {
+    min-height: 36px;
+  }
+  .app .chat-game .chat-quick button,
+  .app .chat-game .chat-send,
+  .app .chat-game .chat-form input {
+    min-height: 36px;
+  }
+  .app .chat-game .chat-quick button,
+  .app .chat-game .chat-send {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+  .app .chat-game .chat-form input {
+    height: 36px;
+  }
+  .app .chat-game .vp-btn,
+  .app .chat-game .vp-mute,
+  .app .chat-game .voice-x {
+    min-height: 36px;
+  }
+  .app .chat-game .vp-mute,
+  .app .chat-game .voice-x {
+    min-width: 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .app .chat-game .vp-row {
+    grid-template-columns: 10px minmax(0, 1fr) 68px 36px;
+  }
+}
+
+/* ---------- Điện thoại ngang thấp: bảng chat/voice là cột bên trái, đủ cao để không cuộn mất thanh tab/nút đóng ----------
+   phone.css đặt top 46 / bottom 6 / width min(300, 100vw-420), nhưng rule max-width 680 ở trên (và max-height 260
+   của bảng) từng cắt ngắn bảng ở 568–667 px và 852–932 px: nội dung tràn, trình duyệt tự cuộn tới ô nhập đang focus
+   làm header + .chat-x trôi ra ngoài màn hình. Giữ bảng trong khoảng giữa dải người chơi trái (x 64) và thanh hành
+   động phải (rộng 66 + lề 6, hoặc 56 + lề 4 ở màn rất thấp) nên không đè nút điều khiển nào. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .app .chat-game .net-panel {
+    position: fixed;
+    left: calc(64px + var(--sal));
+    top: calc(46px + var(--sat));
+    right: auto;
+    bottom: calc(6px + var(--sab));
+    width: min(300px, calc(100vw - 64px - 124px - var(--sal) - var(--sar)));
+    height: auto;
+    max-height: none;
+    z-index: 9;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app .chat-game .net-tabs {
+    flex: none;
+  }
+  .app .chat-game .net-panel .chat-list {
+    min-height: 0;
+  }
+}
+
+/* Màn rất thấp & hẹp (400x300, 568x320, 667x375...): thanh hành động 56 px + biên niên sử 32 px sát mép phải hơn,
+   nên bảng chat chừa 104 px bên phải thay vì 124 px (vẫn cách biên niên sử >= 8 px). */
+@media (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  .app .chat-game .net-panel {
+    width: min(300px, calc(100vw - 64px - 104px - var(--sal) - var(--sar)));
   }
 }

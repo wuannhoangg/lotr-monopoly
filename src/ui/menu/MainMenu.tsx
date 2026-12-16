@@ -6,6 +6,7 @@ import { Corners, RuneDivider } from "../Ornaments";
 import { APP_BUILD_LABEL, APP_VERSION } from "./menuConfig";
 import { useMenu } from "./menuState";
 import { hoverTick, pressTick } from "./menuSfx";
+import "../phone-menu.css";
 
 type Id = "create" | "join" | "solo" | "continue" | "settings" | "howto" | "credits" | "exit";
 interface Item {

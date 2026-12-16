@@ -1,10 +1,14 @@
 // Trạng thái kết nối khi đổi ứng dụng (DESIGN-MULTIPLAYER.md 10e). Khách: chip "Chủ phòng tạm rời đi" có đếm ngược
-// (ván chờ, không ai thay chủ phòng); hết thời gian báo thì banner "Mất kết nối" với Thử lại và Rời phòng (ghế vẫn giữ).
+// (ván chờ, không ai thay chủ phòng); chủ phòng vắng quá 25 s liên tục thì chip có thêm nút "Rời phòng" (lối thoát khi
+// gói hostAway{closing} bị mất và host đã đóng tab); hết thời gian báo thì banner "Mất kết nối" với Thử lại và Rời phòng.
 // Chủ phòng: chip khi kết nối tín hiệu rớt, và chip cho khách đang rời đi. Chữ: src/net/text.ts. Kiểu: NetStatus.css.
 import { useEffect, useState } from "react";
 import { useLobby } from "../net/lobbyStore";
 import { NET_TEXT } from "../net/text";
 import "./NetStatus.css";
+
+/** Guest: the host has been away this long without a word -> show a clear "Rời phòng" button on the away chip. */
+const AWAY_LEAVE_AFTER_MS = 25_000;
 
 /** Current time, refreshed while a countdown is on screen (only then). */
 function useNow(active: boolean): number {
@@ -27,6 +31,12 @@ export function NetStatus() {
   const inRoom = role !== null && (status === "lobby" || status === "playing");
   const counting = inRoom && role === "client" && link.phase === "away" && link.until !== null;
   const now = useNow(counting);
+  // fallback start time when the link carries no `since` (the client sets it; this keeps older state working)
+  const [awayAt, setAwayAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (inRoom && role === "client" && link.phase === "away") setAwayAt((prev) => prev ?? Date.now());
+    else setAwayAt(null);
+  }, [inRoom, role, link.phase]);
   if (!inRoom) return null;
 
   if (role === "client") {
@@ -47,11 +57,22 @@ export function NetStatus() {
     }
     if (link.phase === "away" && link.until !== null) {
       const sec = Math.max(0, Math.ceil((link.until - now) / 1000));
+      const since = link.since ?? awayAt;
+      const canLeave = since !== null && now - since >= AWAY_LEAVE_AFTER_MS;
       return (
         <div className="net-status-wrap">
-          <div className="net-status net-status-chip" role="status">
-            {NET_TEXT.hostAwayChip(sec)}
-          </div>
+          {canLeave ? (
+            <div className="net-status net-status-banner" role="status">
+              <span className="net-status-text">{NET_TEXT.hostAwayChip(sec)}</span>
+              <button type="button" className="net-status-btn net-status-btn-quiet" onClick={() => void useLobby.getState().leaveRoom()}>
+                {NET_TEXT.linkLeave}
+              </button>
+            </div>
+          ) : (
+            <div className="net-status net-status-chip" role="status">
+              {NET_TEXT.hostAwayChip(sec)}
+            </div>
+          )}
         </div>
       );
     }

@@ -7,7 +7,7 @@ import { encode, parseHostMsg, type HostMsg, type WireLobby } from "./protocol";
 import { actionErrorText, NET_TEXT, rejectText } from "./text";
 import type { ChatEvent, LinkInfo, LobbySeat, LobbyView } from "./lobbyTypes";
 import { LINK_OK } from "./lobbyTypes";
-import { clearRejoin, DEFAULT_TIMING, LINK_BACK_CHIP_MS, loadRejoin, saveRejoin, type GameSink, type NetTiming } from "./session";
+import { clearRejoin, clearSessionRejoin, DEFAULT_TIMING, LINK_BACK_CHIP_MS, loadRejoin, saveRejoin, type GameSink, type NetTiming } from "./session";
 import { hostPhase, RetryClock, type HostWatchLimits } from "./lifecycle";
 
 export interface ClientOptions {
@@ -26,7 +26,8 @@ export interface ClientOptions {
 
 // One attempt covers the whole budget: a rejoin did not help when the room join stalled on a cold page.
 // A stalled attempt is torn down after this, and the room is joined again with the rest of the budget.
-const FIRST_ATTEMPT_MS = 6_000;
+// 10 s + the rest: a slow 4G handshake or broker answer is not cut short while the whole budget is 20 s.
+const FIRST_ATTEMPT_MS = 10_000;
 const ATTEMPT_EXPIRED = "__attempt_expired__";
 /** Error message of a join that the player cancelled (not shown to the player) */
 export const JOIN_CANCELLED = "__join_cancelled__";
@@ -46,6 +47,8 @@ export class NetClient {
   private watchdog: ReturnType<typeof setInterval> | null = null;
   private helloTimer: ReturnType<typeof setInterval> | null = null;
   private welcomed = false;
+  private clearedOnGameOver = false;
+  private lastPing: number | undefined;
   private joinTimer: ReturnType<typeof setTimeout> | null = null;
   private joinWaiter: { resolve: () => void; reject: (e: Error) => void } | null = null;
   private closed = false;
@@ -84,7 +87,8 @@ export class NetClient {
     for (let attempt = 0; ; attempt++) {
       if (opts.signal?.aborted) throw new Error(JOIN_CANCELLED);
       const left = timing.joinTimeoutMs - (Date.now() - started);
-      if (left <= 0) throw new Error(NET_TEXT.joinTimeout(opts.code));
+      // the whole budget went by without the host's welcome: the direct WebRTC path did not come up
+      if (left <= 0) throw new Error(NET_TEXT.directFailed);
       const ms = attempt === 0 ? Math.min(left, FIRST_ATTEMPT_MS) : left;
       const c = await NetClient.cancellableAttempt(opts, ms);
       if (c) return c;
@@ -129,7 +133,9 @@ export class NetClient {
     } catch (e) {
       // no host under this code: a fast, specific answer (PeerJS peer-unavailable)
       if (e instanceof RoomNotFoundError) throw new Error(NET_TEXT.noRoom(opts.code));
-      throw new Error(NET_TEXT.noTransport);
+      // any other transport failure (ICE/negotiation failed, connection closed before open, broker timeout):
+      // the room code may be fine, the direct connection could not be set up
+      throw new Error(NET_TEXT.directFailed);
     } finally {
       clearTimeout(timer);
     }
@@ -215,7 +221,7 @@ export class NetClient {
   async leave(): Promise<void> {
     if (this.closed) return;
     if (this.hostPeer) this.room.send(this.hostPeer, encode({ v: 1, t: "leave" }));
-    clearRejoin();
+    clearRejoin(this.code);
     await this.teardown();
   }
 
@@ -290,9 +296,16 @@ export class NetClient {
         break;
       case "ping":
         this.room.send(from, encode({ v: 1, t: "pong", ts: msg.ts }));
+        // the host measured our last pong and attached the RTT (ms) to this ping
+        if (msg.rtt !== undefined && msg.rtt !== this.lastPing) {
+          this.lastPing = msg.rtt;
+          this.view({ ping: msg.rtt });
+        }
         break;
       case "kick":
-        this.closeWith("closed", msg.reason || NET_TEXT.kicked);
+        // "replaced": a newer tab took this seat with the shared token. It owns the saved token now: only clear
+        // this tab's sessionStorage copy, never localStorage.
+        this.closeWith("closed", msg.reason || NET_TEXT.kicked, msg.code === "replaced");
         break;
       case "roomClosed":
         this.closeWith("closed", msg.reason || NET_TEXT.closed);
@@ -329,6 +342,11 @@ export class NetClient {
     } else {
       this.sink.apply(state);
     }
+    // the game is over: the saved seat token is no longer useful, clean it from localStorage now
+    if (state.phase === "gameover" && !this.clearedOnGameOver) {
+      this.clearedOnGameOver = true;
+      clearRejoin(this.code);
+    }
   }
 
   // ---------------------------------------------------------------- liveness and app switching (DESIGN-MULTIPLAYER.md 10e)
@@ -363,7 +381,14 @@ export class NetClient {
     }
     // silence is an absence too: its start is kept, so the next word from the host clears it
     if (this.awaySince === null) this.awaySince = this.lastHostAt + this.timing.hostSilentMs;
-    this.setLink(v.phase === "away" ? { phase: "away", until: v.noticeEndsAt } : { phase: "lost", until: null });
+    if (v.phase === "away") {
+      // since: when the absence began (noticeEndsAt = since + the notice window of this mode)
+      const noticeMs = this.awayClosing ? this.timing.hostUnloadMaxMs : this.timing.hostAwayNoticeMs;
+      const since = v.noticeEndsAt !== null ? v.noticeEndsAt - noticeMs : now;
+      this.setLink({ phase: "away", until: v.noticeEndsAt, since });
+    } else {
+      this.setLink({ phase: "lost", until: null });
+    }
     // keep repairing the link while the host is away or lost: a dial, then hello (it reclaims the seat when the host
     // dropped it). Due on a timestamp, so the attempts are spaced by the backoff even when the timer is throttled.
     if (this.retry.due(now)) {
@@ -391,7 +416,7 @@ export class NetClient {
   }
 
   private setLink(link: LinkInfo): void {
-    if (this.link.phase === link.phase && this.link.until === link.until) return;
+    if (this.link.phase === link.phase && this.link.until === link.until && this.link.since === link.since) return;
     this.link = link;
     this.view({ link });
   }
@@ -400,6 +425,16 @@ export class NetClient {
   onAway(): void {
     if (this.closed || !this.hostPeer) return;
     this.room.send(this.hostPeer, encode({ v: 1, t: "guestAway" }));
+  }
+
+  /**
+   * This tab is closing or navigating away (pagehide): cancel a preceding guestAway (browsers fire visibilitychange
+   * hidden before the tab closes too), so the host keeps the seat only for the normal grace window, not the whole
+   * away window. A reload rejoins with its token inside that grace. Best effort.
+   */
+  onUnload(): void {
+    if (this.closed || !this.hostPeer) return;
+    this.room.send(this.hostPeer, encode({ v: 1, t: "guestBack" }));
   }
 
   /**
@@ -434,15 +469,20 @@ export class NetClient {
   private failJoin(text: string): void {
     const waiter = this.joinWaiter;
     this.joinWaiter = null;
-    clearRejoin(); // refused by the host: the saved seat is not valid any more
+    clearRejoin(this.code); // refused by the host: the saved seat is not valid any more
     void this.teardown();
     waiter?.reject(new Error(text));
   }
 
-  /** Ends the session with a status the UI can show ("closed" or "error"). */
-  private closeWith(status: "closed" | "error", text: string): void {
+  /**
+   * Ends the session with a status the UI can show ("closed" or "error").
+   * keepSaved: only this tab's copy goes (the "replaced" kick: the newer tab owns the localStorage token).
+   */
+  private closeWith(status: "closed" | "error", text: string, keepSaved = false): void {
     if (this.closed) return;
-    clearRejoin(); // the room is over for this guest: a saved seat must not be resumed any more
+    // the room is over for this guest: a saved seat must not be resumed any more
+    if (keepSaved) clearSessionRejoin();
+    else clearRejoin(this.code);
     void this.teardown();
     this.view({ status, error: text, notice: null, role: null, mySeat: null, roomCode: null, seats: [], gameSeats: [] });
   }

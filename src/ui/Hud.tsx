@@ -23,6 +23,7 @@ import { YardTourButton, YardTourOverlay } from "./YardTour";
 import { useFxSettled } from "./useFxSettled";
 import { useVoice } from "../net/voiceStore";
 import { useLobby } from "../net/lobbyStore";
+import "./phone-hud.css";
 
 /** Tính cách của ghế AI: đã chọn, hoặc theo thứ tự vòng tròn như engine (profileOf) */
 function personaOf(p: Player) {
@@ -195,9 +196,9 @@ export function Hud({
           <b>{S.hud.gameOverTitle}</b>
         ) : (
           <>
-            <span>{S.hud.round(game.turnNumber)}</span>
+            <span className="hud-round">{S.hud.round(game.turnNumber)}</span>
             {humanTurn && <span className="your-turn-badge">{S.hud.yourTurn}</span>}
-            <span>
+            <span className="hud-turnof">
               {S.hud.turnOf} <b style={{ color: cur.color }}>{cur.name}</b>
               {cur.isAI && ` ${S.hud.aiThinking}`}
             </span>
@@ -207,7 +208,7 @@ export function Hud({
                 {game.doublesCount > 0 && game.dice[0] === game.dice[1] && ` ${S.hud.doubles}`}
               </span>
             )}
-            {!cur.bankrupt && <span>📍 {tileAt(cur.position).name}</span>}
+            {!cur.bankrupt && <span className="hud-loc">📍 {tileAt(cur.position).name}</span>}
             {bearer && (
               <span className="ring-chip">
                 <RingIcon size={14} /> {S.hud.ring}: {bearer.name}

@@ -12,7 +12,6 @@ import { JOIN_CANCELLED, NetClient } from "./client";
 import { forbiddenRoomCodeChars, generateRoomCode, isValidRoomCode, normalizeRoomCode } from "./code";
 import {
   clearHostSnapshot,
-  clearRejoin,
   loadAnyRejoin,
   loadHostSnapshot,
   saveHostSnapshot,
@@ -235,7 +234,8 @@ async function doJoin(c: string, name: string): Promise<void> {
     if (e instanceof Error && e.message === JOIN_CANCELLED) {
       useLobby.setState({ status: "idle", error: null, roomCode: null, role: null });
     } else {
-      clearRejoin(); // the room could not be reached: a saved seat in it is not resumed
+      // a saved seat token is kept until it expires (a later retry may still reclaim the seat); the host's
+      // reject (failJoin) or a completed game clears it
       useLobby.setState({ status: "error", error: messageOf(e), roomCode: null, role: null });
     }
   } finally {
@@ -345,8 +345,12 @@ startBrowserLifecycle({
     host?.onAway();
     client?.onAway();
   },
-  // a host that is closing its page says so: its guests keep the room only HOST_UNLOAD_MAX_MS (best effort, see session.ts)
-  onUnload: () => host?.onAway(true),
+  // a host that is closing its page says so: its guests keep the room only HOST_UNLOAD_MAX_MS (best effort, see session.ts).
+  // A guest that is closing cancels its away window (guestBack): the seat is kept for the normal grace, not 180 s.
+  onUnload: () => {
+    host?.onAway(true);
+    client?.onUnload();
+  },
   onResume: () => {
     host?.onResume();
     client?.onResume();

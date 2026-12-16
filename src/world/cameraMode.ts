@@ -77,6 +77,19 @@ export const INSETS_PORTRAIT = { left: 8, right: 8, top: 290, bottom: 150 }; // 
  * home-indicator inset). The notch-side safe area (--sal / --sar) is added at fit time.
  */
 export const INSETS_PHONE_LANDSCAPE = { left: 64, right: 118, top: 44, bottom: 0 };
+/**
+ * Very small landscape phones (width <= 720 and height <= 400: 568x320, 667x375, 700x300). The compact HUD
+ * (src/ui/phone-hud.css) shrinks the left strip to 42 px, the right action rail to 56 px (+ 32 px folded
+ * chronicle tab) and the turn bar to 28 px; these smaller insets let the fixed camera fit use those freed margins
+ * so the board grows ~7-12 % (slab width: 568x320 363 -> 406 px, 667x375 455 -> 497 px, 700x300 404 -> 433 px). All other viewports
+ * keep INSETS_PHONE_LANDSCAPE unchanged.
+ */
+export const INSETS_PHONE_LANDSCAPE_COMPACT = { left: 44, right: 90, top: 26, bottom: 0 };
+
+/** True on the very small landscape phones that get the compact HUD (matches the CSS media query). */
+export function isCompactPhoneLandscape(width: number, height: number): boolean {
+  return width > height && width <= 720 && height <= 400;
+}
 
 /** True for a short landscape viewport, which is where a phone in landscape lands (also short desktop windows). */
 export function isPhoneLandscape(width: number, height: number): boolean {
@@ -126,10 +139,11 @@ const _up = new THREE.Vector3();
 export function fixedFit(width: number, height: number, fovY: number): FixedFit {
   const phoneLandscape = isPhoneLandscape(width, height);
   const portrait = height > width || (width < 720 && !phoneLandscape);
+  const phoneBase = isCompactPhoneLandscape(width, height) ? INSETS_PHONE_LANDSCAPE_COMPACT : INSETS_PHONE_LANDSCAPE;
   const ins = portrait
     ? INSETS_PORTRAIT
     : phoneLandscape
-      ? { ...INSETS_PHONE_LANDSCAPE, left: INSETS_PHONE_LANDSCAPE.left + safePx("left"), right: INSETS_PHONE_LANDSCAPE.right + safePx("right") }
+      ? { ...phoneBase, left: phoneBase.left + safePx("left"), right: phoneBase.right + safePx("right") }
       : INSETS_LANDSCAPE;
   const aspect = Math.max(0.05, width / Math.max(1, height));
   const pitch = THREE.MathUtils.degToRad(FIXED_PITCH_DEG);

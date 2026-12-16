@@ -30,7 +30,7 @@ import {
 import { armyTotal } from "./hero";
 import { resolveBattle, type BattleInput } from "./combat";
 import { canCast, spellCost } from "./spells";
-import { applyAction } from "./engine";
+import { actionChangedState, applyAction } from "./engine";
 import { armyCapacity, canRecruit, garrisonCapacity, zoneOfTile } from "./war";
 import { recruitableUnits, squadsTotal } from "./units";
 import { profileOf, type AiProfile, type AiWeights, type ProfileResolver } from "./aiWeights";
@@ -162,10 +162,13 @@ export function nextAiAction(s: GameState, rng: Rng = Math.random, resolve: Prof
 /** Fixed rng for the dry run, so checking a proposal never consumes the game's random stream. */
 const DRY_RUN_RNG: Rng = () => 0.5;
 
-/** The engine's own verdict: a refused action returns an unchanged copy of the state (the host's test too). */
+/**
+ * The engine's own verdict: a refused action leaves the gameplay state unchanged (it only resets `events` and
+ * appends a log line), so compare with the engine's actionChangedState helper, not the whole-state JSON.
+ */
 function accepts(s: GameState, a: Action): boolean {
   const next = applyAction(s, a, DRY_RUN_RNG);
-  return JSON.stringify(next) !== JSON.stringify(s);
+  return actionChangedState(s, next);
 }
 
 /** Harmless choices tried in order when a proposal is refused. */

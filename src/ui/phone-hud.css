@@ -1,0 +1,612 @@
+/* Phone-landscape HUD fixes (imported by Hud.tsx, loaded after index.css / phone.css).
+   phone.css sizes .hud-left as the 52 px folded strip only. When the player opens the panel (.hud-left without
+   .collapsed), the cards kept that 52 px width, so .player-meta collapsed to 0 px: the avatar stayed, the text
+   wrapped one word per line, each card grew to 137-207 px, cards 3-4 ran off the bottom of the screen, and the
+   one-line "Trung Địa Tỷ Phú" title spilled out over the board. The open panel now gets its own column below the
+   turn pill, capped to the viewport height, with compact cards in a scrollable list. The folded strip is untouched.
+   Selectors are prefixed with .app so they win over phone.css / index.css regardless of stylesheet order. */
+
+@media (max-height: 500px) and (orientation: landscape) {
+  /* ----- open player panel: own column under the turn pill, never over it or the right-hand action rail ----- */
+  .app .hud-left:not(.collapsed) {
+    top: calc(41px + var(--sat));
+    left: calc(6px + var(--sal));
+    width: clamp(156px, 24vw, 178px);
+    max-height: calc(100dvh - 45px - var(--sat) - var(--sab));
+    gap: 2px;
+    padding: 0 2px 3px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    z-index: 6;
+  }
+
+  /* title stays at the top of the column while the cards scroll; one line, ellipsis, never spills */
+  .app .hud-left:not(.collapsed) .hud-title {
+    flex: none;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    align-self: stretch;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 2px 0 4px;
+    gap: 2px;
+    justify-content: flex-start;
+    font-size: clamp(9.5px, 2.6dvh, 11px);
+    letter-spacing: 0.2px;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .app .hud-left:not(.collapsed) .hud-title-text {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app .hud-left:not(.collapsed) .hud-title-glyph {
+    display: none;
+  }
+  /* touch target stays >= 36 px */
+  .app .hud-left:not(.collapsed) .hud-fold {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  /* ----- compact cards: avatar + full info, sized by viewport height, list scrolls when 4 cards do not fit ----- */
+  .app .hud-left:not(.collapsed) .player-card {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    padding: 2px 5px 1px;
+    gap: 5px;
+    align-items: center;
+  }
+  .app .hud-left:not(.collapsed) .player-card .avatar,
+  .app .hud-left:not(.collapsed) .avatar {
+    display: flex;
+    width: clamp(22px, 6.4dvh, 28px);
+    height: clamp(22px, 6.4dvh, 28px);
+    font-size: clamp(12px, 3.5dvh, 15px);
+  }
+  .app .hud-left:not(.collapsed) .player-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* line-height 1.35: Cinzel's ascent+descent is ~1.25em, so 1.1 with overflow:hidden clipped the tops of
+     accented capitals (LỮ, TIỂU, HOÀNG); the tighter paddings below keep the 4 cards inside the viewport */
+  /* overflow-x: clip + overflow-y: visible: Cinzel's ascent+descent is ~1.36em, so at small sizes even line-height
+     1.35 has negative half-leading and the stacked caps of Ữ / Ể / Ề rise ~1 px above the line box; overflow:hidden
+     cut them. Clipping only horizontally keeps the ellipsis for long names while letting the ink paint (it stays
+     inside the card's 2 px top padding + border). */
+  .app .hud-left:not(.collapsed) .player-name {
+    font-size: clamp(9.5px, 2.8dvh, 12px);
+    line-height: 1.35;
+    max-width: 100%;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+  .app .hud-left:not(.collapsed) .player-cash {
+    font-size: clamp(10.5px, 3.1dvh, 13px);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .app .hud-left:not(.collapsed) .player-sub {
+    display: block;
+    font-size: clamp(8.5px, 2.5dvh, 10.5px);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app .hud-left:not(.collapsed) .player-persona {
+    display: inline;
+    font-size: clamp(9px, 2.5dvh, 11px);
+  }
+  .app .hud-left:not(.collapsed) .wu-stats {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 0;
+    gap: 1px 6px;
+    font-size: clamp(8px, 2.3dvh, 10px);
+    line-height: 1.15;
+  }
+  .app .hud-left:not(.collapsed) .buff-row {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 2px;
+    gap: 2px;
+  }
+  .app .hud-left:not(.collapsed) .buff-chip {
+    padding: 0 5px 0 4px;
+    border-width: 1px;
+    font-size: clamp(8.5px, 2.2dvh, 10px);
+    line-height: 1.3;
+  }
+
+  /* the Android/Chromium fullscreen button sits in the bottom-left corner the open panel now reaches;
+     slide it right of the panel so it never covers the last card (it does not exist on iOS) */
+  .app:has(.hud-left:not(.collapsed)) .phone-fs-btn {
+    left: calc(clamp(156px, 24vw, 178px) + 16px + var(--sal));
+  }
+
+}
+
+/* Narrator caption on phone landscape: phone.css forces one line with an ellipsis inside calc(100vw - 300px)
+   (only 268 px at 568x320), truncating the short narration mid-sentence. Allow up to two lines and use the free
+   width between the left strip / fs button and the right action rail (148 px total) when the player panel is
+   folded; when the panel is open keep the narrower box and centre it on the free band between panel and rail. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .app .narrator-caption {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: min(520px, calc(100vw - 148px - var(--sal) - var(--sar)));
+  }
+  .app:has(.hud-left:not(.collapsed)) .narrator-caption {
+    left: calc(50% + 46px);
+    max-width: min(520px, calc(100vw - 300px - var(--sal) - var(--sar)));
+  }
+}
+
+/* Narrow landscape screens (667 / 568 px): the turn pill must not cut "ĐẾN LƯỢT BẠN!" mid-glyph.
+   The trailing location is dropped, the owner name ellipsizes instead of spilling. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 700px) {
+  .app .hud-top {
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 9.5px;
+  }
+  .app .hud-top .your-turn-badge {
+    flex: none;
+    padding: 2px 6px;
+    font-size: 9.5px;
+    letter-spacing: 0.5px;
+  }
+  .app .hud-top .hud-round {
+    flex: none;
+  }
+  .app .hud-top .hud-turnof {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app .hud-top .hud-loc {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 600px) {
+  /* 568 px wide with notch insets: drop the round label so the turn badge and owner fit; owner ellipsizes */
+  .app .hud-top .hud-round {
+    display: none;
+  }
+  .app .hud-top {
+    justify-content: flex-start;
+    padding-left: 10px;
+  }
+}
+
+/* Very short landscape phones (568x320): the 7-button action rail was 254 px of buttons in 247 px, so flexbox
+   shrank the primary button to 34 px and its two-line label ("GIEO XÚC XẮC" / "KẾT THÚC LƯỢT") spilled out
+   over the next button. Give every button a fixed 36 px (>= 36 px touch target), no gaps, and a centred layout. */
+@media (max-height: 360px) and (orientation: landscape) {
+  .app .action-bar {
+    top: calc(38px + var(--sat));
+    bottom: calc(2px + var(--sab));
+    gap: 0;
+    padding: 1px 2px;
+  }
+  .app .action-bar .action-btn,
+  .app .action-bar .action-btn.primary {
+    flex: 0 0 auto;
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+    padding: 1px;
+    gap: 0;
+    justify-content: center;
+    font-size: 7.5px;
+  }
+  .app .action-bar .action-btn .ui-icon {
+    width: 13px;
+    height: 13px;
+  }
+  .app .action-bar .action-btn.primary .ui-icon {
+    width: 13px;
+    height: 13px;
+  }
+  .app .action-bar .action-btn .action-label {
+    font-size: 7.5px;
+    line-height: 1.05;
+  }
+}
+
+/* ================================================================================================================
+   COMPACT HUD for very small landscape phones (568x320, 667x375, 700x300)
+   Scoped strictly to (max-width: 720px) and (max-height: 400px) in landscape, so 740x360, 852x393, 874x402,
+   932x430, tablets, desktop and portrait are untouched.
+   Every HUD piece shrinks ~20-30 % (sizes, padding, gaps, font sizes, radii) while staying readable (label text
+   >= 8 px, most 8.5-9.5 px) and tappable: primary action button 38 px high (>= 36), every other button 32 px
+   (>= 32). Rules live at the end of the file and keep the same .app / doubled-class specificity as the rules they
+   override, so they win on source order.
+   NOTE on board size: src/world/cameraMode.ts now uses INSETS_PHONE_LANDSCAPE_COMPACT (left 44, right 90, top 26)
+   for width <= 720 / height <= 400 landscape, matching the compact rails and turn bar below, so the camera fit
+   itself grows the board into the freed margins (no canvas transform). */
+@media (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  :root {
+    --pm-tool: 32px; /* tool / fold / log / fs buttons: touch minimum 32 px */
+    --pm-rail: 56px; /* right action rail width */
+    --pm-log: 32px; /* folded chronicle tab width */
+    --pm-left: 42px; /* folded player strip width */
+    --pm-panel-w: clamp(140px, 21vw, 148px); /* open player panel width */
+    --pm-dock-w: 158px; /* hero dock (and open chronicle) width */
+  }
+
+  /* ----- left player strip (folded): slim avatars + cash ----- */
+  .app .hud-left {
+    top: calc(4px + var(--sat));
+    left: calc(4px + var(--sal));
+    width: var(--pm-left);
+    gap: 2px;
+  }
+  .app .hud-left.collapsed {
+    width: var(--pm-left);
+  }
+  .app .hud-left .hud-title,
+  .app .hud-left.collapsed .hud-title {
+    padding: 3px;
+    gap: 0;
+  }
+  .app .hud-left.collapsed .hud-title {
+    width: var(--pm-left);
+    min-width: 0;
+    border-radius: 10px;
+  }
+  .app .hud-left .hud-fold,
+  .app .hud-left:not(.collapsed) .hud-fold {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+  .app .hud-fold .ui-icon {
+    width: 13px !important;
+    height: 13px !important;
+  }
+  .app .hud-left.collapsed .player-card.mini {
+    width: var(--pm-left);
+    padding: 1px 1px 2px;
+    gap: 0;
+    border-radius: 9px;
+  }
+  .app .hud-left.collapsed .player-card.mini .avatar {
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+  }
+  .app .hud-left.collapsed .mini-cash {
+    font-size: 9.5px;
+  }
+  .app .hud-left.collapsed .mini-ring svg {
+    width: 9px;
+    height: 9px;
+  }
+
+  /* ----- open player panel: narrower column, compact 4 cards ----- */
+  .app .hud-left:not(.collapsed) {
+    top: calc(32px + var(--sat));
+    left: calc(4px + var(--sal));
+    width: var(--pm-panel-w);
+    max-height: calc(100dvh - 36px - var(--sat) - var(--sab));
+    gap: 2px;
+    padding: 0 1px 2px 0;
+  }
+  .app .hud-left:not(.collapsed) .hud-title {
+    padding: 0 1px 0 3px;
+    gap: 2px;
+    font-size: 9px;
+    letter-spacing: 0.1px;
+    line-height: 1.3;
+    border-radius: 6px;
+  }
+  .app .hud-left:not(.collapsed) .player-card {
+    padding: 1px 4px 1px;
+    gap: 4px;
+    border-radius: 6px;
+  }
+  .app .hud-left:not(.collapsed) .player-card .avatar,
+  .app .hud-left:not(.collapsed) .avatar {
+    width: clamp(18px, 6dvh, 20px);
+    height: clamp(18px, 6dvh, 20px);
+    font-size: clamp(9.5px, 3.1dvh, 11px);
+  }
+  .app .hud-left:not(.collapsed) .player-name {
+    font-size: clamp(8.5px, 2.6dvh, 10px);
+    line-height: 1.3;
+  }
+  .app .hud-left:not(.collapsed) .player-cash {
+    font-size: clamp(9.5px, 2.9dvh, 11px);
+    line-height: 1.1;
+  }
+  .app .hud-left:not(.collapsed) .player-sub {
+    font-size: clamp(8px, 2.2dvh, 9px);
+    line-height: 1.15;
+  }
+  .app .hud-left:not(.collapsed) .player-persona {
+    font-size: clamp(8.5px, 2.3dvh, 9.5px);
+  }
+  .app .hud-left:not(.collapsed) .wu-stats {
+    gap: 1px 4px;
+    font-size: clamp(8px, 2.1dvh, 9px);
+    line-height: 1.15;
+  }
+  .app .hud-left:not(.collapsed) .buff-row {
+    margin-top: 1px;
+    gap: 1px;
+  }
+  .app .hud-left:not(.collapsed) .buff-chip {
+    padding: 0 4px 0 3px;
+    font-size: clamp(8px, 2.1dvh, 9px);
+    line-height: 1.25;
+  }
+  .app .hud-left:not(.collapsed) .inline-icon .ui-icon,
+  .app .hud-left:not(.collapsed) .bearer-ring .ui-icon {
+    width: 10px !important;
+    height: 10px !important;
+  }
+
+  /* ----- fullscreen button (32 px) ----- */
+  .app .phone-fs-btn {
+    left: calc(4px + var(--sal));
+    bottom: calc(4px + var(--sab));
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    border-radius: 9px;
+  }
+  .app .phone-fs-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .app:has(.hud-left:not(.collapsed)) .phone-fs-btn {
+    left: calc(4px + var(--sal) + var(--pm-panel-w) + 8px);
+  }
+
+  /* ----- top turn bar: thinner pill, 9 px text ----- */
+  .app .hud-top {
+    top: calc(2px + var(--sat));
+    left: calc(46px + var(--sal));
+    right: calc(148px + var(--sar));
+    height: 28px;
+    gap: 3px;
+    padding: 0 4px 0 8px;
+    border-radius: 14px;
+    font-size: 9px;
+  }
+  .app .hud-top .your-turn-badge {
+    padding: 1.5px 5px;
+    font-size: 9px;
+    letter-spacing: 0.3px;
+  }
+  .app .hud-top .hud-round {
+    font-size: 9px;
+  }
+  .app .hud-top .hud-turnof {
+    font-size: 9px;
+  }
+
+  /* ----- tool buttons top right: 38 -> 32 px, icon 18 -> 15 px ----- */
+  .app .hud-tools {
+    top: calc(2px + var(--sat));
+    right: calc(4px + var(--sar));
+    gap: 3px;
+  }
+  .app .hud-tools .mute-btn {
+    width: var(--pm-tool);
+    height: var(--pm-tool);
+    border-radius: 10px;
+  }
+  .app .hud-tools .mute-btn .ui-icon {
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  /* ----- action rail: 66 -> 56 px wide; primary 38 px, others 32 px; labels 8-8.5 px ----- */
+  .app .action-bar {
+    top: calc(32px + var(--sat));
+    right: calc(4px + var(--sar));
+    bottom: calc(4px + var(--sab));
+    width: var(--pm-rail);
+    gap: 2px;
+    padding: 1px;
+    border-radius: 10px;
+  }
+  .app .action-bar .action-btn,
+  .app .action-bar .action-btn.primary {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+    padding: 1px 1px;
+    gap: 0;
+    justify-content: center;
+    font-size: 8.5px;
+    line-height: 1.05;
+    border-radius: 6px;
+  }
+  .app .action-bar .action-btn.primary {
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+    font-size: 8px;
+  }
+  .app .action-bar .action-btn .ui-icon,
+  .app .action-bar .action-btn.primary .ui-icon {
+    width: 12px !important;
+    height: 12px !important;
+  }
+  .app .action-bar .action-btn .action-label {
+    font-size: 8.5px;
+    line-height: 1.06;
+  }
+  .app .action-bar .action-btn.primary .action-label {
+    font-size: 8px;
+    line-height: 1.06;
+  }
+  .app .action-handle {
+    right: calc(4px + var(--sar));
+    bottom: calc(4px + var(--sab));
+    min-height: 32px;
+    padding: 2px 6px;
+    gap: 3px;
+    font-size: 9px;
+    border-radius: 8px;
+  }
+  .app .action-handle .ui-icon {
+    width: 11px !important;
+    height: 11px !important;
+  }
+  .app .above-bar,
+  .app .above-bar.bar-folded {
+    right: calc(var(--pm-rail) + 8px + var(--sar));
+    bottom: calc(4px + var(--sab));
+  }
+
+  /* ----- chronicle tab / open chronicle: 40 -> 32 px tab; open panel 200 -> 158 px ----- */
+  .app .wu-rail {
+    top: calc(32px + var(--sat));
+    right: calc(var(--pm-rail) + 8px + var(--sar));
+    bottom: calc(4px + var(--sab));
+    width: var(--pm-log);
+    gap: 4px;
+  }
+  .app .wu-rail .log-panel {
+    width: var(--pm-dock-w);
+    font-size: 9.5px;
+    line-height: 1.3;
+    border-radius: 8px;
+  }
+  .app .wu-rail .log-panel.collapsed {
+    width: var(--pm-log);
+    padding: 0;
+    align-self: flex-end;
+  }
+  .app .wu-rail .log-panel:not(.collapsed) {
+    right: calc(var(--pm-log) + 4px);
+    width: calc(var(--pm-dock-w) + 12px);
+  }
+  .app .wu-rail .log-tool {
+    min-width: 32px;
+    min-height: 32px;
+    width: 32px;
+    height: 32px;
+    padding: 0 3px;
+    font-size: 10px;
+    border-radius: 4px;
+  }
+  .app .wu-rail .log-tool .ui-icon {
+    width: 11px !important;
+    height: 11px !important;
+  }
+  .app .wu-rail .log-panel .log-title {
+    padding: 4px 4px 3px 6px;
+    gap: 3px;
+    font-size: 9.5px;
+  }
+  .app .wu-rail .log-panel.collapsed .log-title {
+    padding: 2px;
+    gap: 0;
+  }
+  .app .wu-rail .log-panel .log-title-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 9.5px;
+  }
+  .app .wu-rail .log-panel .log-title-text .ui-icon {
+    width: 11px !important;
+    height: 11px !important;
+  }
+  /* open chronicle: the 3 tool buttons (32 px each) fill the right side of the header, so the title wraps on two
+     short lines without its icon instead of truncating to "BI..." */
+  .app .wu-rail .log-panel:not(.collapsed) .log-title-text {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 8px;
+    line-height: 1.1;
+  }
+  .app .wu-rail .log-panel:not(.collapsed) .log-title-text .ui-icon {
+    display: none;
+  }
+
+  /* ----- world-event banner + narrator caption: smaller text, tighter pill, two lines ----- */
+  .app .hud-stack {
+    top: calc(33px + var(--sat));
+    max-width: calc(100vw - 160px - var(--sal) - var(--sar));
+    gap: 2px;
+  }
+  .app .hud-stack .world-banner {
+    font-size: 9.5px;
+    padding: 1px 8px;
+    gap: 4px;
+    border-radius: 11px;
+  }
+  .app .hud-stack .world-banner-left,
+  .app .hud-stack .world-banner b {
+    font-size: 9.5px;
+  }
+  .app .hud-stack .world-banner-left {
+    padding: 0 5px;
+    border-radius: 7px;
+  }
+  .app .hud-stack .world-banner-icon {
+    font-size: 10px;
+  }
+  .app .narrator-caption,
+  .app:has(.hud-left:not(.collapsed)) .narrator-caption {
+    left: 50%;
+    bottom: calc(3px + var(--sab));
+    max-width: min(520px, calc(100vw - 140px - var(--sal) - var(--sar)));
+    padding: 2px 8px;
+    font-size: 10px;
+    line-height: 1.2;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .app .narrator-caption::before,
+  .app .narrator-caption::after {
+    margin: 0 4px;
+    font-size: 8px;
+  }
+
+  /* world-event / buff FX toast (src/fx/wfDom.ts: inline-styled div at top 27 %, 15 px, nowrap): was wider than the
+     whole screen on 568-700 px; shrink it to a compact pill that wraps inside the board band */
+  body > div[style*="top: 27%"] {
+    max-width: calc(100vw - 150px - var(--sal) - var(--sar)) !important;
+    padding: 2px 10px !important;
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+    border-radius: 10px !important;
+  }
+}

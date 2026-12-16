@@ -40,6 +40,9 @@ const pS0 = new Float32Array(MAX_PARTICLES);
 const pS1 = new Float32Array(MAX_PARTICLES);
 const pA0 = new Float32Array(MAX_PARTICLES);
 let pHead = 0;
+/** Live slots in the pool (pLife > 0) and "something spawned since the last upload" flag for idle skipping. */
+let pAlive = 0;
+let pDirty = false;
 const tmpColor = new THREE.Color();
 
 interface ParticleInit {
@@ -61,6 +64,8 @@ interface ParticleInit {
 function spawn(p: ParticleInit): void {
   const i = pHead;
   pHead = (pHead + 1) % MAX_PARTICLES;
+  if (pLife[i] <= 0) pAlive++;
+  pDirty = true;
   const j = i * 3;
   pPos[j] = p.x;
   pPos[j + 1] = p.y;
@@ -92,6 +97,7 @@ function stepParticles(dt: number): void {
       pLife[i] = 0;
       pSize[i] = 0;
       pAlpha[i] = 0;
+      pAlive--;
       continue;
     }
     pLife[i] = nl;
@@ -588,6 +594,9 @@ const cArc = new Float32Array(COIN_MAX);
 const cOn = new Uint8Array(COIN_MAX);
 const cArrive: Array<(() => void) | undefined> = new Array<(() => void) | undefined>(COIN_MAX).fill(undefined);
 let cHead = 0;
+/** Coins in flight and a dirty flag (starts true so the first frame zeroes every instance matrix). */
+let cAlive = 0;
+let cDirty = true;
 
 /** Fly `count` coins from A to B; `onArrive` fires per coin on landing. */
 export function coinsFly(
@@ -612,7 +621,9 @@ export function coinsFly(
     cDur[i] = opts.dur ?? rnd(0.7, 0.95);
     cDelay[i] = k * stagger + rnd(0, 0.04);
     cArc[i] = opts.arc ?? 1.4;
+    if (!cOn[i]) cAlive++;
     cOn[i] = 1;
+    cDirty = true;
     cArrive[i] = opts.onArrive;
   }
 }
@@ -634,6 +645,8 @@ export function CoinSwarm() {
   useFrame((_s, dt) => {
     const mesh = ref.current;
     if (!mesh) return;
+    // No coin in flight and nothing spawned since the last upload: skip the 80-slot loop and the matrix upload.
+    if (cAlive === 0 && !cDirty) return;
     const d = Math.min(dt, 1 / 30);
     for (let i = 0; i < COIN_MAX; i++) {
       let visible = false;
@@ -644,6 +657,7 @@ export function CoinSwarm() {
           cT[i] += d / cDur[i];
           if (cT[i] >= 1) {
             cOn[i] = 0;
+            cAlive--;
             const cb = cArrive[i];
             cArrive[i] = undefined;
             cb?.();
@@ -666,6 +680,7 @@ export function CoinSwarm() {
       mesh.setMatrixAt(i, dummy.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    cDirty = false;
   });
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, COIN_MAX]} frustumCulled={false}>
@@ -737,9 +752,12 @@ export function ParticleField() {
 
   useFrame((state, dt) => {
     const d = Math.min(dt, 1 / 30);
-    stepParticles(d);
+    const wasActive = pAlive > 0 || pDirty;
+    if (wasActive) stepParticles(d);
     // delayed effects follow wall time more closely than the physics does (slow frames must not drift the queue)
     stepTimers(Math.min(dt, 0.1));
+    // Nothing in flight and no timer spawned this frame: skip the four attribute uploads entirely.
+    if (!wasActive && !pDirty) return;
     const cam = state.camera as THREE.PerspectiveCamera;
     const fovRad = THREE.MathUtils.degToRad(cam.fov ?? 45);
     material.uniforms.uScale.value = (state.size.height * state.viewport.dpr) / (2 * Math.tan(fovRad / 2));
@@ -747,6 +765,7 @@ export function ParticleField() {
     geometry.getAttribute("aColor").needsUpdate = true;
     geometry.getAttribute("aSize").needsUpdate = true;
     geometry.getAttribute("aAlpha").needsUpdate = true;
+    pDirty = false;
   });
 
   return <points geometry={geometry} material={material} frustumCulled={false} />;

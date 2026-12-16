@@ -1,0 +1,450 @@
+/* Short landscape (phone landscape and short windows): the main menu fits every button on one screen
+   (scrolling only as a fallback below ~300 px), and the settings dialog scrolls only its body while the
+   title and the action row stay pinned. Imported by MainMenu.tsx and Settings.tsx.
+   CSS import order relative to index.css / phone.css is not guaranteed, so overrides repeat classes
+   for specificity. Rules are gated by real height/orientation so desktop and portrait stay unchanged.
+
+   Safe-area insets come from --sal / --sar / --sat / --sab (declared in src/ui/phone.css). */
+
+/* Settings.tsx wraps its sections in .settings-body: on regular screens it is transparent to layout
+   (children keep the exact same flow as before). */
+.settings-body {
+  display: contents;
+}
+
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 1024px) {
+  /* ---------- main menu ---------- */
+  .menu-home.menu-home {
+    box-sizing: border-box;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-width: none;
+    justify-content: safe center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(8px + var(--sat)) calc(14px + var(--sar)) calc(8px + var(--sab)) calc(7vw + var(--sal));
+  }
+  .menu-home.menu-home > .orn-tl {
+    top: calc(8px + var(--sat));
+    left: calc(12px + var(--sal));
+  }
+  .menu-home.menu-home > .orn-tr {
+    top: calc(8px + var(--sat));
+    right: calc(12px + var(--sar));
+  }
+  .menu-home.menu-home .menu-hero {
+    flex: none;
+  }
+  .menu-home.menu-home .menu-kicker {
+    margin: 0 0 1px;
+    font-size: clamp(8px, 3.2vh, 10px);
+    line-height: 1.15;
+    letter-spacing: clamp(1.5px, 0.7vw, 3px);
+  }
+  .menu-home.menu-home .menu-title {
+    font-size: clamp(20px, 9.5vh, 40px);
+    line-height: 0.92;
+    letter-spacing: 0.05em;
+  }
+  .menu-home.menu-home .menu-subtitle {
+    margin: 2px 0 0;
+    font-size: clamp(9px, 3.2vh, 11px);
+    line-height: 1.15;
+    letter-spacing: clamp(1.5px, 0.55vw, 2.5px);
+  }
+  .menu-home.menu-home .rune-divider {
+    margin: clamp(2px, 1vh, 6px) 0 clamp(1px, 0.6vh, 4px);
+    font-size: 10px;
+    line-height: 1;
+  }
+  .menu-home.menu-home .menu-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: clamp(6px, 1.4vw, 10px);
+    row-gap: clamp(3px, 1.4vh, 8px);
+    width: min(560px, 100%);
+  }
+  .menu-home.menu-home .menu-btn.menu-btn {
+    height: clamp(32px, 10.5vh, 42px);
+    min-height: 32px;
+    font-size: clamp(10px, 3.3vh, 12.5px);
+    padding: 0 8px 0 13px;
+  }
+  .menu-home.menu-home .menu-btn.menu-btn.primary {
+    height: clamp(36px, 13vh, 56px);
+    font-size: clamp(11px, 3.7vh, 15px);
+  }
+  .menu-home.menu-home .menu-btn-hint,
+  .menu-home.menu-home .menu-foot {
+    display: none;
+  }
+
+  /* ---------- settings dialog ---------- */
+  .modal-mask.settings-mask {
+    padding: calc(4px + var(--sat)) calc(6px + var(--sar)) calc(4px + var(--sab)) calc(6px + var(--sal));
+    align-items: center;
+  }
+  .modal.settings-modal.settings-modal {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: min(680px, calc(100vw - 12px - var(--sal) - var(--sar)));
+    max-height: calc(100dvh - 8px - var(--sat) - var(--sab));
+    padding: 6px 14px 0;
+    overflow: visible;
+    overscroll-behavior: contain;
+    container-type: inline-size;
+  }
+  .modal.settings-modal.settings-modal > h3 {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 0 4px;
+    font-size: clamp(14px, 3.6vh, 16px);
+    line-height: 1.2;
+  }
+  .modal.settings-modal.settings-modal > .settings-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 18px;
+    align-content: start;
+    align-items: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 2px 4px 0;
+  }
+  .modal.settings-modal.settings-modal .settings-body > .rune-divider {
+    display: none;
+  }
+  .modal.settings-modal.settings-modal .settings-body > .settings-sec {
+    gap: 4px;
+    margin: 0 0 4px;
+    min-width: 0;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-label {
+    font-size: clamp(11.5px, 3vh, 13px);
+    line-height: 1.15;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-row {
+    gap: 6px 10px;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-note {
+    font-size: clamp(10.5px, 2.8vh, 12px);
+    line-height: 1.25;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-seg {
+    gap: 3px;
+    flex-wrap: nowrap;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-seg button {
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+    min-height: 40px;
+    padding: 3px 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: clamp(10px, 1.5vw, 12.5px);
+    line-height: 1.08;
+    letter-spacing: 0.2px;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-seg-5 button {
+    padding: 2px 1px;
+    font-size: clamp(9px, 1.6vw, 12px);
+    letter-spacing: 0;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-toggle {
+    min-width: 68px;
+    min-height: 40px;
+    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-row input[type="range"] {
+    height: 32px;
+    min-height: 32px;
+    margin: 0;
+  }
+  .modal.settings-modal.settings-modal > .btn-row.settings-foot.settings-foot {
+    flex: none;
+    position: static;
+    z-index: 2;
+    margin: 0 -14px;
+    padding: 4px 14px 4px;
+    background: linear-gradient(180deg, rgba(239, 226, 191, 0) 0%, #efe2bf 26%);
+  }
+  .modal.settings-modal.settings-modal > .btn-row.settings-foot.settings-foot button {
+    min-height: 40px;
+    padding: 6px 9px;
+    font-size: 11.5px;
+    letter-spacing: 0.2px;
+  }
+
+  /* short menu inside the in-game settings modal (fewer buttons): keep the same pinned layout */
+  .modal.settings-modal.settings-modal .settings-body .settings-static {
+    font-size: 12px;
+  }
+
+  /* a narrow modal (notch insets on a small phone) switches to one column so the segmented
+     buttons stay wide enough for their labels instead of breaking words */
+  @container (max-width: 600px) {
+    .modal.settings-modal.settings-modal > .settings-body {
+      grid-template-columns: minmax(0, 1fr);
+      column-gap: 0;
+    }
+  }
+}
+
+/* ---------- Phone portrait (after "Cứ chơi dọc") ----------
+   menu.css gives .menu-home a 54vh top padding on <=720 px, so the column started halfway down and the last
+   buttons ("Cài đặt", "Hướng dẫn"... ) ran past the bottom of a 390x844 screen (rect bottom 882). Portrait gets
+   the full-height centred layout, compact title and buttons, and still scrolls inside itself if a viewport is
+   shorter than the content (safe center keeps the top reachable). */
+@media (orientation: portrait) and (max-width: 680px) {
+  .menu-home.menu-home {
+    box-sizing: border-box;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-width: none;
+    justify-content: safe center;
+    gap: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(12px + var(--sat)) 16px calc(12px + var(--sab));
+  }
+  .menu-home.menu-home > .orn {
+    display: none;
+  }
+  .menu-home.menu-home .menu-hero {
+    flex: none;
+  }
+  .menu-home.menu-home .menu-kicker {
+    margin: 0 0 4px;
+    font-size: 10.5px;
+    letter-spacing: 3px;
+  }
+  .menu-home.menu-home .menu-title {
+    font-size: clamp(36px, 11vw, 48px);
+    line-height: 0.98;
+  }
+  .menu-home.menu-home .menu-subtitle {
+    margin: 8px 0 0;
+    font-size: 12px;
+    letter-spacing: 2.5px;
+  }
+  .menu-home.menu-home .rune-divider {
+    justify-content: center;
+    margin: 10px 0 8px;
+    max-width: none;
+  }
+  .menu-home.menu-home .menu-nav {
+    width: 100%;
+    gap: 7px;
+  }
+  .menu-home.menu-home .menu-btn.menu-btn {
+    height: 46px;
+    min-height: 46px;
+    padding: 0 14px 0 18px;
+    font-size: 13px;
+    letter-spacing: 2px;
+  }
+  .menu-home.menu-home .menu-btn.menu-btn.primary {
+    height: 52px;
+    min-height: 52px;
+    font-size: 14.5px;
+  }
+  .menu-home.menu-home .menu-btn-hint {
+    display: none;
+  }
+  .menu-home.menu-home .menu-foot {
+    position: static;
+    flex: none;
+    justify-content: center;
+    gap: 4px 12px;
+    margin: 10px 0 0;
+    padding: 0 0 4px;
+    font-size: 10.5px;
+    text-align: center;
+  }
+  .menu-home.menu-home .menu-foot > span {
+    white-space: nowrap;
+  }
+}
+
+/* ================= Extra compact: very small landscape phones (568x320, 667x375, 700x300) =================
+   Only inside max-width 720px AND max-height 400px landscape, so 740x360+, 852x393, 874x402, 932x430, tablets,
+   desktop and portrait keep the rules above unchanged. Touch targets stay >= 32 px (primary buttons >= 36 px). */
+@media (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  /* ---------- main menu ---------- */
+  .menu-home.menu-home {
+    padding: calc(6px + var(--sat)) calc(12px + var(--sar)) calc(6px + var(--sab)) calc(6vw + var(--sal));
+  }
+  .menu-home.menu-home > .orn {
+    width: 28px;
+    height: 28px;
+  }
+  .menu-home.menu-home > .orn-tl {
+    top: calc(6px + var(--sat));
+    left: calc(10px + var(--sal));
+  }
+  .menu-home.menu-home > .orn-tr {
+    top: calc(6px + var(--sat));
+    right: calc(10px + var(--sar));
+  }
+  .menu-home.menu-home .menu-kicker {
+    margin: 0 0 1px;
+    font-size: 9px;
+    letter-spacing: clamp(1.2px, 0.55vw, 2.2px);
+  }
+  .menu-home.menu-home .menu-title {
+    font-size: clamp(18px, 8.4vh, 32px);
+    line-height: 0.9;
+  }
+  .menu-home.menu-home .menu-subtitle {
+    margin: 2px 0 0;
+    font-size: 9.5px;
+    letter-spacing: clamp(1.2px, 0.5vw, 2px);
+  }
+  .menu-home.menu-home .rune-divider {
+    margin: clamp(1px, 0.8vh, 4px) 0 clamp(1px, 0.5vh, 3px);
+    font-size: 9px;
+  }
+  .menu-home.menu-home .menu-nav {
+    column-gap: clamp(5px, 1.2vw, 8px);
+    row-gap: clamp(2px, 1.1vh, 5px);
+    width: min(500px, 100%);
+  }
+  .menu-home.menu-home .menu-btn.menu-btn {
+    height: clamp(31px, 9.6vh, 38px);
+    min-height: 32px;
+    padding: 0 6px 0 11px;
+    font-size: clamp(10.5px, 3.1vh, 12px);
+    letter-spacing: 1.6px;
+  }
+  .menu-home.menu-home .menu-btn.menu-btn.primary {
+    height: clamp(36px, 11.6vh, 44px);
+    min-height: 36px;
+    font-size: clamp(11.5px, 3.4vh, 13px);
+  }
+
+  /* ---------- settings dialog ---------- */
+  .modal-mask.settings-mask {
+    padding: calc(5px + var(--sat)) calc(8px + var(--sar)) calc(5px + var(--sab)) calc(8px + var(--sal));
+  }
+  .modal.settings-modal.settings-modal {
+    width: min(640px, calc(100vw - 14px - var(--sal) - var(--sar)));
+    max-height: calc(100dvh - 10px - var(--sat) - var(--sab));
+    padding: 3px 10px 0;
+  }
+  .modal.settings-modal.settings-modal > .orn {
+    width: 20px;
+    height: 20px;
+  }
+  .modal.settings-modal.settings-modal > .orn-tl {
+    top: 0;
+    left: 0;
+  }
+  .modal.settings-modal.settings-modal > .orn-tr {
+    top: 0;
+    right: 0;
+  }
+  .modal.settings-modal.settings-modal > .orn-bl {
+    bottom: 0;
+    left: 0;
+  }
+  .modal.settings-modal.settings-modal > .orn-br {
+    bottom: 0;
+    right: 0;
+  }
+  .modal-mask .modal.settings-modal.settings-modal > h3 {
+    margin: 0 0 1px;
+    gap: 4px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+  .modal-mask .modal.settings-modal.settings-modal > h3 svg {
+    width: 14px;
+    height: 14px;
+  }
+  .modal.settings-modal.settings-modal > .settings-body.settings-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 0 2px 1px 0;
+  }
+  .modal.settings-modal.settings-modal .settings-body > .settings-sec {
+    gap: 1px;
+    margin: 0 0 1px;
+  }
+  /* the 5-step speed segmented control spans both columns so its labels never collide on a narrow phone */
+  .modal.settings-modal.settings-modal .settings-body > .settings-sec:has(.settings-seg-5) {
+    grid-column: 1 / -1;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-label {
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-label svg {
+    width: 12px;
+    height: 12px;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-row {
+    gap: 3px 8px;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-note {
+    font-size: 11px;
+    line-height: 1.16;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-static {
+    font-size: 11px;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-seg {
+    gap: 2px;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-seg button {
+    min-height: 32px;
+    padding: 2px 1px;
+    font-size: 10.5px;
+    line-height: 1.05;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-seg-5 button {
+    padding: 1px 0;
+    font-size: 10px;
+  }
+  .modal.settings-modal.settings-modal .settings-body .settings-toggle {
+    min-width: 54px;
+    min-height: 32px;
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  /* keep 32 px hit height on the range input (QA flags smaller interactive targets) */
+  .modal.settings-modal.settings-modal .settings-body .settings-row input[type="range"] {
+    height: 32px;
+    min-height: 32px;
+  }
+  .modal.settings-modal.settings-modal > .btn-row.settings-foot.settings-foot {
+    gap: 5px;
+    margin: 0 -10px;
+    padding: 2px 10px 3px;
+  }
+  .modal.settings-modal.settings-modal > .btn-row.settings-foot.settings-foot button {
+    min-height: 36px;
+    padding: 3px 8px;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+}

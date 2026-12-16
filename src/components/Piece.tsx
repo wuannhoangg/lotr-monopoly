@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { gsap } from "gsap";
-import { Model, preloadModels } from "../assets/Model";
+import { Model } from "../assets/Model";
 import { MODEL_CFG, type ClipKey, type ModelRole } from "../assets/models";
 import type { Player } from "../game/types";
 import { tileAnchor } from "./positions";
@@ -37,7 +37,6 @@ export const PIECE_DEFS = [
 
 /** Hero model per race id (race == piece id, see Setup / store.newGame). */
 const HERO_ROLES: ModelRole[] = ["hero_hobbit", "hero_elf", "hero_dwarf", "hero_wizard", "hero_orc"];
-preloadModels(HERO_ROLES);
 
 /**
  * Hand weapon per hero, in figure space (feet at y=0, figure is HERO_HEIGHT tall, +x = the figure's right hand).

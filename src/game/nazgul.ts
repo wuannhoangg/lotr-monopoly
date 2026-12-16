@@ -109,6 +109,7 @@ export function startRingQuest(s: GameState, playerId: number): string | null {
   const p = s.players[playerId];
   if (!p || p.bankrupt) return "Người chơi không hợp lệ.";
   if (s.ringBearer !== playerId) return "Chỉ người giữ Chiếc Nhẫn mới có thể hủy Nhẫn.";
+  if (p.inJail) return "Không thể hủy Nhẫn khi đang bị giam.";
   if (p.position !== ORODRUIN_TILE) return "Phải đứng tại Orodruin (Gorgoroth) để hủy Nhẫn.";
   if (s.ringQuest) return "Nhiệm vụ hủy Nhẫn đang diễn ra.";
   s.ringQuest = { bearer: playerId, roundsLeft: RING_QUEST_ROUNDS };
@@ -125,7 +126,7 @@ export function abortRingQuestIfNeeded(s: GameState): boolean {
   const q = s.ringQuest;
   if (!q) return false;
   const bearer = s.players[q.bearer];
-  if (s.ringBearer !== q.bearer || !bearer || bearer.bankrupt) {
+  if (s.ringBearer !== q.bearer || !bearer || bearer.bankrupt || bearer.inJail) {
     s.ringQuest = null;
     log(s, `🔥 Nhiệm vụ hủy Nhẫn của ${bearer ? bearer.name : "?"} bị hủy bỏ.`);
     return true;
@@ -139,7 +140,12 @@ export function abortRingQuestIfNeeded(s: GameState): boolean {
  */
 export function tickRingQuest(s: GameState): void {
   if (!s.ringQuest) return;
-  if (abortRingQuestIfNeeded(s)) return;
+  const bearer = s.players[s.ringQuest.bearer];
+  if (bearer?.inJail && s.ringBearer === bearer.id) {
+    // entering jail forfeits the Ring (LUAT-CHOI.md §16); a jailed bearer can never finish the quest
+    dropRing(s);
+  }
+  if (!s.ringQuest || abortRingQuestIfNeeded(s)) return;
   const bearerId = s.ringQuest.bearer;
   const roundsLeft = s.ringQuest.roundsLeft - 1;
   emit(s, { type: "ringQuest", bearer: bearerId, roundsLeft });
@@ -167,6 +173,7 @@ export function startRingDuel(s: GameState, challenger: number): boolean {
   const c = s.players[challenger];
   const b = s.players[bearerId];
   if (!c || !b || c.bankrupt || b.bankrupt) return false;
+  if (c.inJail || b.inJail) return false;
   if (c.position !== b.position) return false;
   s.pending = { type: "ringDuel", bearer: bearerId };
   log(s, `💍 ${c.name} gặp ${b.name} trên ${BOARD[b.position].name}: thách đấu giành Chiếc Nhẫn!`);

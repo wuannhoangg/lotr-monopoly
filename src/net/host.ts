@@ -1,7 +1,7 @@
 // Host side of a network game. The host runs the engine with its own RNG, validates which seat may act,
 // runs AI seats, and sends each peer a redacted copy of the state. See DESIGN-MULTIPLAYER.md sections 5-10.
 // One NetHost per room. It is an instance (not module state) so tests can run a host and clients side by side.
-import { applyAction, createGame } from "../game/engine";
+import { actionChangedState, applyAction, createGame } from "../game/engine";
 import { actorOf, nextAiAction } from "../game/ai";
 import type { Action, AiDifficulty, GameState, PersonalityId, Rng } from "../game/types";
 import { RoomIdTakenError, type Transport, type TransportRoom } from "./transport";
@@ -101,6 +101,13 @@ export class NetHost {
   private readonly awayBySeat = new Map<number, { since: number; until: number }>();
   private awayKey = "";
   private linkTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Peers whose seat was taken over by another tab with the same saved token. They were sent a "replaced" kick;
+   * anything they still send (an old hello after a freeze) is answered with the kick again, never with the seat.
+   */
+  private readonly stalePeers = new Set<string>();
+  /** Last measured round-trip (ms) per peer, from pong answers; sent back to that guest in its next ping. */
+  private readonly rttByPeer = new Map<string, number>();
 
   private constructor(room: TransportRoom, code: string, opts: HostOptions, hostName: string) {
     this.room = room;
@@ -405,6 +412,11 @@ export class NetHost {
     }
     const i = this.seatOfPeer(from);
     if (i < 0) {
+      if (this.stalePeers.has(from)) {
+        // a tab that already lost its seat to a newer tab with the same token: keep it out
+        this.room.send(from, encode({ v: 1, t: "kick", reason: NET_TEXT.replaced, code: "replaced" }));
+        return;
+      }
       // not seated (its seat was dropped while the link lived on): say hello again, so the guest can reclaim it by token
       this.room.send(from, encode({ v: 1, t: "hostHello", code: this.code }));
       return;
@@ -430,11 +442,18 @@ export class NetHost {
         this.acceptChat(i, from, msg.text);
         break;
       case "pong":
+        // ts is the host clock of the ping this guest is answering: the difference is the round-trip
+        this.rttByPeer.set(from, Math.max(0, Math.min(60_000, Date.now() - msg.ts)));
         break;
     }
   }
 
   private onHello(peer: string, msg: Extract<ClientMsg, { t: "hello" }>): void {
+    if (this.stalePeers.has(peer)) {
+      // a replaced tab that still sends hello: kick it again instead of letting it take the seat back from the new tab
+      this.room.send(peer, encode({ v: 1, t: "kick", reason: NET_TEXT.replaced, code: "replaced" }));
+      return;
+    }
     // a repeated hello (the guest resends until welcomed) from a peer already seated: answer again, seat nothing new
     const already = this.seats.findIndex((seat) => seat.kind === "human" && seat.connected && seat.peerId === peer);
     if (already >= 0) {
@@ -448,6 +467,14 @@ export class NetHost {
       const i = this.seats.findIndex((seat) => seat.token === msg.token && seat.kind === "human");
       if (i >= 0) {
         const seat = this.seats[i];
+        // two tabs of the same browser share the localStorage token: the newest tab takes the seat and the old
+        // tab is told it was replaced (kicked), so only one tab plays that seat at a time
+        const oldPeer = seat.peerId;
+        if (oldPeer && oldPeer !== peer) {
+          this.stalePeers.add(oldPeer);
+          this.room.send(oldPeer, encode({ v: 1, t: "kick", reason: NET_TEXT.replaced, code: "replaced" }));
+        }
+        this.stalePeers.delete(peer);
         const timer = this.graceTimers.get(i);
         if (timer) {
           clearTimeout(timer);
@@ -486,6 +513,7 @@ export class NetHost {
     seat.connected = true;
     seat.peerId = peer;
     seat.token = randomToken();
+    this.stalePeers.delete(peer);
     this.room.send(peer, encode({ v: 1, t: "welcome", seat: i, token: seat.token, lobby: this.publicLobby() }));
     this.sendChatHistory(peer);
     this.notifyAll(`${seat.name} đã vào phòng.`, peer);
@@ -540,7 +568,7 @@ export class NetHost {
     } catch {
       return { ok: false, error: "illegal" };
     }
-    if (!changed(g, next)) return { ok: false, error: "illegal" };
+    if (!actionChangedState(g, next)) return { ok: false, error: "illegal" };
     this.commit(next);
     return { ok: true };
   }
@@ -572,12 +600,12 @@ export class NetHost {
     }
     const picked = nextAiAction(g, this.rng);
     let next = picked ? tryApply(g, picked, this.rng) : null;
-    if (!next || !changed(g, next)) {
+    if (!next || !actionChangedState(g, next)) {
       // the engine refused the AI's choice: a plain safe step keeps the table moving instead of stalling it
       const safe = safeAiStep(g);
       next = safe ? tryApply(g, safe, this.rng) : null;
     }
-    if (!next || !changed(g, next)) return;
+    if (!next || !actionChangedState(g, next)) return;
     this.commit(next);
   }
 
@@ -603,7 +631,9 @@ export class NetHost {
         this.dropPeer(seat.peerId, false);
         continue;
       }
-      this.room.send(seat.peerId, encode({ v: 1, t: "ping", ts: now }));
+      const rtt = this.rttByPeer.get(seat.peerId);
+      // rtt rides on the next ping so the guest's lobby can show "Độ trễ … ms" (optional field)
+      this.room.send(seat.peerId, encode(rtt === undefined ? { v: 1, t: "ping", ts: now } : { v: 1, t: "ping", ts: now, rtt: Math.round(rtt) }));
     }
     this.publishAway();
   }
@@ -937,17 +967,13 @@ function isRace(r: number): boolean {
   return Number.isInteger(r) && r >= 0 && r < RACE_COUNT;
 }
 
-/** True when the engine produced a different state (an illegal action returns an identical copy). */
-function changed(a: GameState, b: GameState): boolean {
-  return a !== b && JSON.stringify(a) !== JSON.stringify(b);
-}
-
 function actionText(error: ActionError): string {
   return error === "notYourTurn" ? NET_TEXT.notYourTurn : NET_TEXT.illegal;
 }
 
 function randomToken(): string {
-  const bytes = new Uint8Array(8);
+  // 128 bits: the token is kept in localStorage for up to 3 h, so make it long enough to guess-proof
+  const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }

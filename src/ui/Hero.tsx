@@ -12,6 +12,7 @@ import { Icon, spellIcon } from "./icons";
 import { SquadList, Pips } from "./WarCommon";
 import { gateOf } from "./warLogic";
 import { useViewer } from "./viewer";
+import "./phone-hero.css";
 
 const TIER_LABEL: Record<1 | 2 | 3, string> = {
   1: "Phép nhỏ",

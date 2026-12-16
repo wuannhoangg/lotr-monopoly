@@ -22,8 +22,15 @@ export const CARD_LANDMARKS: { index: number; role: LandmarkRole; h: number; fit
   { index: 30, role: "landmark_eye_of_sauron", h: 2.7 }, // Go to jail: the Eye
 ];
 
-// start the downloads with the board; every landmark is a single mesh, one draw call each
-for (const url of Object.values(LANDMARK_URL)) useGLTF.preload(url);
+/** Landmarks actually placed on the board: the four corner cards here plus the three yard landmarks in yardDecor. */
+export const BOARD_LANDMARKS: LandmarkRole[] = [
+  "landmark_bag_end", "landmark_barad_dur", "landmark_cottage", "landmark_eye_of_sauron",
+  "landmark_meduseld", "landmark_isengard", "landmark_rivendell",
+];
+/** Start the used landmark downloads (called by Scene when a game starts; the menu downloads no models). */
+export function preloadBoardLandmarks(): void {
+  for (const role of BOARD_LANDMARKS) useGLTF.preload(LANDMARK_URL[role]);
+}
 
 /** Corner cell index -> the stone-pad centre outside that corner (diagonal to the corner cell). */
 function padXZ(index: number): [number, number] {

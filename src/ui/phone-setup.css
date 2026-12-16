@@ -1,0 +1,682 @@
+/* Phone landscape (short, wide viewports): the setup screen is one viewport tall (~852x393, 932x430, 568x320).
+   Header is compact, the two columns sit side by side with their own scroll areas, the race list scrolls inside its
+   own box under a pinned heading, and the footer (start / continue buttons) stays visible at the bottom.
+   Everything sits inside a short-landscape media query, so desktop and portrait layouts are untouched.
+   Selectors are doubled (.setup-screen.setup-screen) because this file is imported from Setup.tsx, before the
+   global index.css / phone.css in the bundle. */
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .setup-screen.setup-screen {
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    align-items: stretch;
+    justify-content: center;
+    padding: calc(4px + var(--sat)) calc(4px + var(--sar)) calc(4px + var(--sab)) calc(4px + var(--sal));
+  }
+
+  .setup-screen.setup-screen .panel.setup-panel {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 4px 10px 0;
+    gap: 3px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---- compact header: title + subtitle only (rune divider and tagline hidden on short screens) ---- */
+  .setup-screen.setup-screen .setup-head {
+    flex: none;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 clamp(48px, 11vw, 96px);
+    gap: 0;
+  }
+  .setup-screen.setup-screen .setup-head .rune-divider,
+  .setup-screen.setup-screen .setup-tagline {
+    display: none;
+  }
+  .setup-screen.setup-screen .setup-title {
+    font-size: clamp(16px, 2.4vw, 21px);
+    letter-spacing: 1.5px;
+    line-height: 1.15;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .setup-screen.setup-screen .setup-title svg {
+    width: 18px;
+    height: 18px;
+  }
+  .setup-screen.setup-screen .setup-sub {
+    font-size: 10px;
+    letter-spacing: 1.2px;
+    line-height: 1.2;
+    margin-top: 1px;
+  }
+
+  /* ---- corner buttons: 40 px touch targets ---- */
+  .setup-screen.setup-screen .setup-back {
+    top: 2px;
+    left: 0;
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+  }
+  .setup-screen.setup-screen .setup-gear {
+    top: 2px;
+    right: 0;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    font-size: 17px;
+  }
+
+  /* ---- body: two independent columns, both fit the remaining height ---- */
+  .setup-screen.setup-screen .setup-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: stretch;
+    overflow: hidden;
+    padding: 2px 2px 2px 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold-dk) transparent;
+  }
+
+  /* left column: main settings scroll inside it */
+  .setup-screen.setup-screen .setup-main {
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    gap: 5px;
+    padding: 0 4px 4px 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold-dk) transparent;
+  }
+  .setup-screen.setup-screen .setup-main .block-head,
+  .setup-screen.setup-screen .setup-side > .block-head {
+    margin-top: 0;
+    font-size: 11.5px;
+    line-height: 1.25;
+    padding-bottom: 2px;
+  }
+  .setup-screen.setup-screen .setup-zones {
+    font-size: 11.5px;
+    line-height: 1.25;
+    gap: 2px 10px;
+  }
+  .setup-screen.setup-screen .setup-row {
+    gap: 5px;
+  }
+  .setup-screen.setup-screen .setup-row .row-label {
+    font-size: 11.5px;
+  }
+  .setup-screen.setup-screen .setup-main .setup-row > button,
+  .setup-screen.setup-screen .setup-main .setup-row input,
+  .setup-screen.setup-screen .setup-main .setup-row select {
+    min-height: 40px;
+    font-size: 12px;
+    padding: 4px 9px;
+  }
+  .setup-screen.setup-screen .setup-main .setup-row > button {
+    min-width: 40px;
+  }
+  .setup-screen.setup-screen .player-row {
+    padding: 3px 4px;
+    gap: 5px;
+  }
+  .setup-screen.setup-screen .player-row input {
+    flex: 1 1 100px;
+    min-width: 80px;
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  .setup-screen.setup-screen .piece-btn,
+  .setup-screen.setup-screen .toggle-btn {
+    font-size: 11.5px;
+    padding: 4px 8px;
+  }
+  .setup-screen.setup-screen .personality-select {
+    max-width: 100%;
+  }
+
+  /* right column: heading stays pinned, the race cards scroll under it */
+  .setup-screen.setup-screen .setup-side {
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .setup-screen.setup-screen .setup-side > .block-head {
+    flex: none;
+  }
+  .setup-screen.setup-screen .setup-side .piece-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 4px 4px 0;
+    gap: 5px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold-dk) transparent;
+  }
+  .setup-screen.setup-screen .setup-side .piece-grid .piece-card {
+    flex: 0 0 auto;
+    grid-template-columns: 28px minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 5px 8px;
+    font-size: 12.5px;
+    min-height: 40px;
+  }
+  .setup-screen.setup-screen .piece-card-icon {
+    font-size: 22px;
+  }
+  .setup-screen.setup-screen .piece-card-name {
+    font-size: 12px;
+    letter-spacing: 0.5px;
+  }
+  /* index.css hides the flavour line in short windows for 861px+ wide screens; here the card list scrolls, so keep it */
+  .setup-screen.setup-screen .piece-card-flavour {
+    display: block;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .setup-screen.setup-screen .piece-card-passive {
+    font-size: 11.5px;
+    line-height: 1.25;
+    margin-top: 1px;
+    padding-top: 2px;
+  }
+  .setup-screen.setup-screen .piece-card-passive b {
+    font-size: 10.5px;
+  }
+
+  /* ---- footer pinned at the bottom: save line + action buttons ---- */
+  .setup-screen.setup-screen .setup-foot {
+    flex: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 12px;
+    padding: 4px 0 6px;
+  }
+  .setup-screen.setup-screen .setup-save {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.25;
+    text-align: center;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .setup-screen.setup-screen .setup-foot-btns {
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .setup-screen.setup-screen .setup-foot button.big {
+    font-size: 13px;
+    letter-spacing: 1px;
+    line-height: 1.1;
+    min-height: 42px;
+    padding: 6px 18px;
+  }
+  .setup-screen.setup-screen .setup-foot .start-btn {
+    min-width: 0;
+    width: auto;
+  }
+  .setup-screen.setup-screen .setup-confirm {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 12px;
+  }
+  .setup-screen.setup-screen .setup-confirm button {
+    min-height: 40px;
+  }
+}
+
+/* ================= Extra compact: very small landscape phones (568x320, 667x375, 700x300) =================
+   Scoped to max-width 720px AND max-height 400px landscape so 740x360+, 852x393, 932x430, tablets, desktop and
+   portrait keep the layout above untouched. The panel keeps its pinned footer / scrolling columns; every button
+   stays >= 32 px tall and the main "Khởi hành" button stays >= 36 px. */
+@media (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  .setup-screen.setup-screen {
+    padding: calc(5px + var(--sat)) calc(5px + var(--sar)) calc(5px + var(--sab)) calc(5px + var(--sal));
+  }
+  .setup-screen.setup-screen .panel.setup-panel {
+    padding: 3px 8px 0;
+    gap: 2px;
+  }
+  /* keep the gold corners inside the overflow-hidden panel (no 4 px scroll overflow) */
+  .setup-screen.setup-screen .panel.setup-panel > .orn {
+    width: 20px;
+    height: 20px;
+  }
+  .setup-screen.setup-screen .panel.setup-panel > .orn-tl {
+    top: 0;
+    left: 0;
+  }
+  .setup-screen.setup-screen .panel.setup-panel > .orn-tr {
+    top: 0;
+    right: 0;
+  }
+  .setup-screen.setup-screen .panel.setup-panel > .orn-bl {
+    bottom: 0;
+    left: 0;
+  }
+  .setup-screen.setup-screen .panel.setup-panel > .orn-br {
+    bottom: 0;
+    right: 0;
+  }
+
+  .setup-screen.setup-screen .setup-head {
+    min-height: 33px;
+    padding: 0 clamp(38px, 10vw, 84px);
+  }
+  .setup-screen.setup-screen .setup-title {
+    gap: 4px;
+    font-size: clamp(13px, 2vw, 16px);
+    letter-spacing: 1px;
+  }
+  .setup-screen.setup-screen .setup-title svg {
+    width: 14px;
+    height: 14px;
+  }
+  .setup-screen.setup-screen .setup-sub {
+    margin-top: 0;
+    font-size: 9.5px;
+    letter-spacing: 1px;
+    line-height: 1.15;
+  }
+  .setup-screen.setup-screen .setup-back {
+    top: 0;
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+  }
+  .setup-screen.setup-screen .setup-gear {
+    top: 0;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    font-size: 15px;
+  }
+
+  .setup-screen.setup-screen .setup-body {
+    gap: 8px;
+    padding: 1px 1px 1px 0;
+  }
+  .setup-screen.setup-screen .setup-main {
+    gap: 3px;
+    padding: 0 3px 3px 0;
+  }
+  .setup-screen.setup-screen .setup-main .block-head,
+  .setup-screen.setup-screen .setup-side > .block-head {
+    padding-bottom: 1px;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+  .setup-screen.setup-screen .setup-zones {
+    gap: 1px 8px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .setup-screen.setup-screen .zone-dot {
+    width: 9px;
+    height: 9px;
+  }
+  .setup-screen.setup-screen .setup-row {
+    gap: 4px;
+  }
+  .setup-screen.setup-screen .setup-row .row-label {
+    font-size: 11px;
+  }
+  .setup-screen.setup-screen .setup-main .setup-row > button,
+  .setup-screen.setup-screen .setup-main .setup-row input,
+  .setup-screen.setup-screen .setup-main .setup-row select {
+    min-height: 32px;
+    padding: 2px 7px;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .setup-screen.setup-screen .setup-main .setup-row > button {
+    min-width: 32px;
+  }
+  .setup-screen.setup-screen .player-row {
+    gap: 4px;
+    padding: 2px 3px;
+  }
+  .setup-screen.setup-screen .player-row input {
+    flex: 1 1 84px;
+    min-width: 66px;
+    min-height: 32px;
+    padding: 3px 6px;
+    font-size: 11.5px;
+  }
+  .setup-screen.setup-screen .piece-btn,
+  .setup-screen.setup-screen .toggle-btn {
+    min-height: 32px;
+    padding: 2px 6px;
+    font-size: 10.5px;
+    line-height: 1.1;
+  }
+  .setup-screen.setup-screen .personality-select {
+    max-width: 100%;
+    min-height: 32px;
+    padding: 2px 4px;
+    font-size: 10.5px;
+  }
+
+  .setup-screen.setup-screen .setup-side {
+    gap: 2px;
+  }
+  .setup-screen.setup-screen .setup-side .piece-grid {
+    gap: 3px;
+    padding: 0 3px 3px 0;
+  }
+  .setup-screen.setup-screen .setup-side .piece-grid .piece-card {
+    grid-template-columns: 24px minmax(0, 1fr);
+    column-gap: 6px;
+    row-gap: 0;
+    min-height: 32px;
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+  .setup-screen.setup-screen .piece-card-icon {
+    font-size: 18px;
+  }
+  .setup-screen.setup-screen .piece-card-name {
+    font-size: 11px;
+    letter-spacing: 0.3px;
+    line-height: 1.15;
+  }
+  .setup-screen.setup-screen .piece-card-flavour {
+    display: block;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .setup-screen.setup-screen .piece-card-passive {
+    margin-top: 0;
+    padding-top: 1px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .setup-screen.setup-screen .piece-card-passive b {
+    font-size: 9px;
+  }
+
+  .setup-screen.setup-screen .setup-foot {
+    gap: 2px 10px;
+    padding: 2px 0 4px;
+  }
+  .setup-screen.setup-screen .setup-save {
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+  .setup-screen.setup-screen .setup-foot-btns {
+    gap: 6px;
+  }
+  .setup-screen.setup-screen .setup-foot button.big {
+    min-height: 36px;
+    padding: 4px 14px;
+    font-size: 11.5px;
+    letter-spacing: 0.8px;
+    line-height: 1.1;
+  }
+  .setup-screen.setup-screen .setup-confirm {
+    gap: 4px 8px;
+    font-size: 11px;
+  }
+  .setup-screen.setup-screen .setup-confirm button {
+    min-height: 36px;
+  }
+}
+
+/* ---------- Phone portrait (after "Cứ chơi dọc") ----------
+   index.css leaves .setup-screen height:100% against a parent with no fixed height, so the panel grew to ~1500 px
+   and neither .setup-screen nor .setup-body scrolled: the race cards were cut at the bottom of the viewport and
+   the "Khởi hành" footer sat at y 1438, out of reach. Portrait now fills 100dvh: compact header, one scrolling
+   body (settings then race cards), and the footer with "Khởi hành" pinned inside the screen. */
+@media (orientation: portrait) and (max-width: 680px) {
+  .setup-screen.setup-screen {
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    align-items: stretch;
+    justify-content: center;
+    padding: calc(4px + var(--sat)) calc(4px + var(--sar)) calc(4px + var(--sab)) calc(4px + var(--sal));
+  }
+  .setup-screen.setup-screen .panel.setup-panel {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 4px 10px 0;
+    gap: 4px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---- compact header: one-line title between the Menu and gear buttons ---- */
+  .setup-screen.setup-screen .setup-head {
+    flex: none;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 46px 0 74px;
+    gap: 0;
+  }
+  .setup-screen.setup-screen .setup-head .rune-divider,
+  .setup-screen.setup-screen .setup-tagline {
+    display: none;
+  }
+  .setup-screen.setup-screen .setup-title {
+    font-size: 16px;
+    letter-spacing: 1px;
+    line-height: 1.15;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .setup-screen.setup-screen .setup-title svg {
+    width: 15px;
+    height: 15px;
+  }
+  .setup-screen.setup-screen .setup-sub {
+    font-size: 10px;
+    letter-spacing: 1px;
+    line-height: 1.2;
+    margin-top: 1px;
+  }
+  .setup-screen.setup-screen .setup-back {
+    top: 2px;
+    left: 0;
+    min-height: 40px;
+    padding: 4px 8px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+  }
+  .setup-screen.setup-screen .setup-gear {
+    top: 2px;
+    right: 0;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    font-size: 17px;
+  }
+
+  /* ---- body: one column that scrolls inside the panel ---- */
+  .setup-screen.setup-screen .setup-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: stretch;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px 2px 8px 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold-dk) transparent;
+  }
+  .setup-screen.setup-screen .setup-main,
+  .setup-screen.setup-screen .setup-side {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+    gap: 4px;
+  }
+  .setup-screen.setup-screen .setup-main .block-head,
+  .setup-screen.setup-screen .setup-side > .block-head {
+    margin-top: 0;
+    font-size: 11.5px;
+    line-height: 1.25;
+    padding-bottom: 2px;
+  }
+  .setup-screen.setup-screen .setup-zones {
+    font-size: 11.5px;
+    line-height: 1.25;
+    gap: 2px 10px;
+  }
+  .setup-screen.setup-screen .setup-row {
+    gap: 5px;
+  }
+  .setup-screen.setup-screen .setup-row .row-label {
+    font-size: 11.5px;
+  }
+  .setup-screen.setup-screen .setup-main .setup-row > button,
+  .setup-screen.setup-screen .setup-main .setup-row input,
+  .setup-screen.setup-screen .setup-main .setup-row select {
+    min-height: 40px;
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  .setup-screen.setup-screen .setup-main .setup-row > button {
+    min-width: 40px;
+  }
+  .setup-screen.setup-screen .player-row {
+    padding: 2px 4px;
+    gap: 5px;
+  }
+  .setup-screen.setup-screen .player-row input {
+    flex: 1 1 100px;
+    min-width: 80px;
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  .setup-screen.setup-screen .piece-btn,
+  .setup-screen.setup-screen .toggle-btn {
+    font-size: 11.5px;
+    padding: 4px 8px;
+  }
+  .setup-screen.setup-screen .personality-select {
+    max-width: 100%;
+  }
+
+  /* ---- race cards: full width under the settings, compact rows ---- */
+  .setup-screen.setup-screen .setup-side .piece-grid {
+    flex: none;
+    overflow: visible;
+    padding: 0 4px 0 0;
+    gap: 5px;
+  }
+  .setup-screen.setup-screen .setup-side .piece-grid .piece-card {
+    flex: 0 0 auto;
+    grid-template-columns: 28px minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 5px 8px;
+    font-size: 12.5px;
+    min-height: 40px;
+  }
+  .setup-screen.setup-screen .piece-card-icon {
+    font-size: 22px;
+  }
+  .setup-screen.setup-screen .piece-card-name {
+    font-size: 12px;
+    letter-spacing: 0.5px;
+  }
+  .setup-screen.setup-screen .piece-card-flavour {
+    display: block;
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  .setup-screen.setup-screen .piece-card-passive {
+    font-size: 11px;
+    line-height: 1.25;
+    margin-top: 1px;
+    padding-top: 2px;
+  }
+  .setup-screen.setup-screen .piece-card-passive b {
+    font-size: 10px;
+  }
+
+  /* ---- footer pinned inside the screen: "Khởi hành" always reachable ---- */
+  .setup-screen.setup-screen .setup-foot {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 6px 0 8px;
+  }
+  .setup-screen.setup-screen .setup-save {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.25;
+    text-align: center;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .setup-screen.setup-screen .setup-foot-btns {
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .setup-screen.setup-screen .setup-foot .start-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 8px 14px;
+    font-size: 15px;
+    letter-spacing: 1px;
+    line-height: 1.15;
+  }
+  .setup-screen.setup-screen .setup-foot button.big {
+    min-height: 44px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    line-height: 1.15;
+    padding: 6px 14px;
+  }
+  .setup-screen.setup-screen .setup-confirm {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 12px;
+  }
+  .setup-screen.setup-screen .setup-confirm button {
+    min-height: 40px;
+  }
+}

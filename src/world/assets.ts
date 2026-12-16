@@ -259,6 +259,8 @@ export type LabelLine = { text: string; size: number; color: string; wrap?: bool
 
 const LABEL_FONT = "Cinzel";
 const labelCanvases = new Map<string, { c: HTMLCanvasElement; lines: LabelLine[] }>();
+/** Max cached info-card labels (each is a 512x256 canvas + GPU texture); oldest entries are disposed beyond this. */
+const LABEL_CACHE_LIMIT = 16;
 
 function fontStr(size: number, weight = 700): string {
   return `${weight} ${size}px ${LABEL_FONT}, "Times New Roman", serif`;
@@ -355,12 +357,24 @@ function drawLabel(c: HTMLCanvasElement, lines: LabelLine[]) {
 }
 
 /**
- * Canvas text texture for a tile label, cached by key. Drawn immediately with whatever font is
- * available, then redrawn once the Cinzel subset needed for this text has loaded.
+ * Canvas text texture for a tile label, cached by key in LRU order (bounded). Drawn immediately with whatever font
+ * is available, then redrawn once the Cinzel subset needed for this text has loaded. Only one info card is on
+ * screen at a time, so evicting the oldest entries and disposing their GPU texture keeps the texture count flat
+ * across a long game (the key changes whenever owner/rent/mortgage changes).
  */
 export function labelTexture(key: string, w: number, h: number, lines: LabelLine[]): THREE.CanvasTexture {
   const hit = texCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    // touch: move to the most-recent end of both maps (the visible label must not be evicted next)
+    const entry = labelCanvases.get(key);
+    if (entry) {
+      labelCanvases.delete(key);
+      labelCanvases.set(key, entry);
+      texCache.delete(key);
+      texCache.set(key, hit);
+    }
+    return hit;
+  }
   const c = canvas(w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -369,6 +383,17 @@ export function labelTexture(key: string, w: number, h: number, lines: LabelLine
   labelCanvases.set(key, { c, lines });
   drawLabel(c, lines);
   t.needsUpdate = true;
+  // Evict the oldest label entries and release their GPU texture/canvas.
+  while (labelCanvases.size > LABEL_CACHE_LIMIT) {
+    const oldest = labelCanvases.keys().next().value as string | undefined;
+    if (oldest === undefined) break;
+    labelCanvases.delete(oldest);
+    const old = texCache.get(oldest);
+    if (old) {
+      texCache.delete(oldest);
+      old.dispose();
+    }
+  }
   const sample = lines.map((l) => l.text).join(" ");
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
   if (fonts && !fonts.check(fontStr(40), sample)) {
@@ -376,7 +401,7 @@ export function labelTexture(key: string, w: number, h: number, lines: LabelLine
       .load(fontStr(40), sample)
       .then(() => {
         const e = labelCanvases.get(key);
-        if (!e) return;
+        if (!e || e.c !== c) return; // evicted (or replaced) while the font was loading
         drawLabel(e.c, e.lines);
         t.needsUpdate = true;
       })

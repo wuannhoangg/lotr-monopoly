@@ -1,0 +1,181 @@
+/* Compact iOS "add to home screen" pill (src/ui/PhoneMode.tsx).
+   Loaded from PhoneMode.tsx, i.e. BEFORE index.css / phone.css in the bundle, so every override of phone.css is
+   written with a doubled class selector (.phone-ios-hint.phone-ios-hint) to win on specificity.
+
+   QA: the old bottom bar spanned the whole width over the action rail (Gieo xúc xắc, Thẻ bài, Giao dịch, Xây dựng,
+   Thành trì, Anh hùng, Hành trang), the phone-fs-btn and the player cards on 960x540, and over the four-column action
+   grid on a portrait phone. Now it is a small one-line pill that sits over the board (no controls underneath):
+   - landscape phones (max-height 500): centred at the bottom of the board area, between the player strip and the
+     chronicle tab / action rail, above the narrator caption; clear of the card toast (which sits at the top centre);
+   - portrait phones (max-width 680): centred just below the chronicle tab (y ~304 px on 390x844), above the board;
+   - everything else (short desktop-like phone layouts such as 960x540, tablets): centred just under the turn bar.
+   The pill itself ignores pointer events so taps on the board go through; only the "Đã hiểu" button takes taps. */
+
+.phone-ios-hint.phone-ios-hint {
+  position: fixed;
+  left: 50%;
+  right: auto;
+  top: calc(66px + var(--sat));
+  bottom: auto;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px - var(--sal) - var(--sar));
+  margin: 0;
+  padding: 3px 5px 3px 12px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--gold-lt);
+  background: rgba(20, 12, 6, 0.92);
+  border: 1px solid var(--gold-dk);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.phone-ios-hint.phone-ios-hint span {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.phone-ios-hint.phone-ios-hint button {
+  flex: none;
+  min-width: 48px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 12px;
+  font-family: var(--font-head);
+  font-size: 11.5px;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  border-radius: 999px;
+  color: #3b2508;
+  background: linear-gradient(180deg, #fff3c4, #e0c378);
+  border: 1px solid var(--gold-lt);
+  cursor: pointer;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+/* Landscape phone: bottom-centre of the board band (clear of the left strip, fs button, chronicle tab and action rail). */
+@media (max-height: 500px) and (orientation: landscape) {
+  .phone-ios-hint.phone-ios-hint {
+    top: auto;
+    bottom: calc(30px + var(--sab));
+    left: calc(64px + var(--sal));
+    right: calc(118px + var(--sar));
+    transform: none;
+    width: max-content;
+    max-width: calc(100vw - 182px - var(--sal) - var(--sar));
+    margin-left: auto;
+    margin-right: auto;
+    gap: 6px;
+    padding: 3px 4px 3px 10px;
+    font-size: 10.5px;
+  }
+  .phone-ios-hint.phone-ios-hint button {
+    min-width: 46px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+}
+
+/* Very narrow landscape phones (<= 640 px, e.g. 568x320): the narrator caption is now allowed two lines (38 px tall
+   + 4 px bottom = 42 px), so the 30 px pill was covering its first line. Raise the pill to 46 px: still over the
+   board band, clear of the caption and the world banner. Wider landscape phones keep the single-line caption and the
+   original 30 px position. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 640px) {
+  .phone-ios-hint.phone-ios-hint {
+    bottom: calc(46px + var(--sab));
+  }
+}
+
+/* Portrait phone (after "Cứ chơi dọc"): below the chronicle tab, over the board background. */
+@media (max-width: 680px) and (orientation: portrait) {
+  .phone-ios-hint.phone-ios-hint {
+    top: 304px;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+    gap: 8px;
+    padding: 3px 5px 3px 12px;
+    font-size: 11px;
+  }
+  .phone-ios-hint.phone-ios-hint button {
+    min-width: 48px;
+    padding: 0 12px;
+    font-size: 11.5px;
+  }
+}
+
+/* The card toast must never cover the fullscreen button (QA: at 1024x768 tablet, and in portrait once the hint is
+   gone, the toast's left:14px / bottom:16px box overlapped phone-fs-btn at the bottom-left corner). Whenever the
+   fullscreen button is present, shift the toast right past it. The landscape-phone rule that centres the toast at
+   the top is left alone (that layout has no overlap). */
+@media (orientation: portrait), (min-height: 501px) {
+  .app:has(.phone-fs-btn) .drawn-card.toast-card {
+    left: calc(60px + var(--sal));
+    right: auto;
+  }
+}
+
+/* Portrait phone: the toast sat over the four-column action grid (Gieo xúc xắc / Thẻ bài / ...). Move it over the
+   board, between the hint pill (when still visible) and the action bar: no control underneath. */
+@media (max-width: 680px) and (orientation: portrait) {
+  .app .drawn-card.toast-card.drawn-card {
+    left: 50%;
+    right: auto;
+    top: 360px;
+    bottom: auto;
+    margin-left: -105px;
+  }
+}
+
+/* Tablet (e.g. 1024x768, touch, height > 600): the bottom-left card toast (raised to left:60px above) still reached
+   x=270 and covered the action bar's fold button (Thu gọn thanh hành động, at the bar's left edge around x=216). Lift
+   the toast just above the action bar instead. Scoped to narrow, non-short desktop-like viewports so desktop
+   1440x900, phone landscape (<= 500 px high) and the 960x540 rule above are left untouched. */
+@media (min-width: 681px) and (max-width: 1180px) and (min-height: 601px) and (max-height: 900px) {
+  .app .drawn-card.toast-card.drawn-card {
+    bottom: calc(96px + var(--sab));
+  }
+}
+
+/* Short desktop-like landscape phone layout (960x540): the bottom-left toast overlapped the action bar (which spans
+   x 174..786 there) and the fullscreen button. Centre it at the top, under the hint pill. */
+@media (orientation: landscape) and (min-width: 681px) and (min-height: 501px) and (max-height: 600px) {
+  .app .drawn-card.toast-card.drawn-card {
+    left: 50%;
+    right: auto;
+    top: 124px;
+    bottom: auto;
+    margin-left: -105px;
+  }
+}
+
+/* Very small landscape phones (568x320, 667x375, 700x300): compact iOS hint pill. Scoped to max-width 720 and
+   max-height 400 landscape, so 740x360+, 852x393, 932x430, tablet, desktop and portrait keep their sizes. */
+@media (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  .phone-ios-hint.phone-ios-hint {
+    bottom: calc(34px + var(--sab));
+    left: calc(46px + var(--sal));
+    right: calc(64px + var(--sar));
+    max-width: calc(100vw - 114px - var(--sal) - var(--sar));
+    gap: 4px;
+    padding: 2px 3px 2px 8px;
+    font-size: 9px;
+    line-height: 1.15;
+  }
+  .phone-ios-hint.phone-ios-hint button {
+    min-width: 36px;
+    min-height: 32px;
+    height: 32px;
+    padding: 0 8px;
+    font-size: 9.5px;
+  }
+}

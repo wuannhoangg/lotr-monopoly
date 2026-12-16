@@ -10,6 +10,7 @@ import { money, S } from "./strings";
 import { ClassBadge, Pips, SquadList } from "./WarCommon";
 import { STANCES, counterText, gateOf, stanceEdges, tacticList } from "./warLogic";
 import { useViewer } from "./viewer";
+import "./phone-war.css";
 
 export function FortressContent() {
   const game = useStore((s) => s.game);

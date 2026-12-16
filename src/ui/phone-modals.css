@@ -1,0 +1,442 @@
+/* Compact dialog/popup sizing for small landscape phones (568x320, 667x375, 700x300).
+   Every rule lives inside one media query (max-width: 720px AND max-height: 400px AND landscape), so 740x360 and wider,
+   852x393, 874x402, 932x430, tablets, desktop and portrait layouts are untouched.
+   Selectors repeat classes because this file is imported from Modals.tsx, i.e. before the global index.css / phone.css
+   in the bundle. Safe-area insets come from --sal / --sar / --sat / --sab (declared in src/ui/phone.css). */
+
+@media (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  /* ---------- shared dialog frame (buy / auction / card / backpack / build / trade / credits / exit) ---------- */
+  .modal-mask .modal.modal:not(.settings-modal) {
+    width: min(430px, calc(100vw - 20px - var(--sal) - var(--sar)));
+    max-width: calc(100vw - 20px - var(--sal) - var(--sar));
+    max-height: calc(100dvh - 14px - var(--sat) - var(--sab));
+    padding: 3px 10px 0;
+    font-size: 11.5px;
+    line-height: 1.28;
+    overflow-y: auto;
+  }
+  .modal-mask .modal.modal.wide {
+    width: min(600px, calc(100vw - 16px - var(--sal) - var(--sar)));
+  }
+
+  /* gold corner ornaments: smaller and kept inside the clipped/scrollable box */
+  .modal-mask .modal.modal > .orn {
+    width: 20px;
+    height: 20px;
+  }
+  .modal-mask .modal.modal > .orn-tl {
+    top: 0;
+    left: 0;
+  }
+  .modal-mask .modal.modal > .orn-tr {
+    top: 0;
+    right: 0;
+  }
+  .modal-mask .modal.modal > .orn-bl {
+    bottom: 0;
+    left: 0;
+  }
+  .modal-mask .modal.modal > .orn-br {
+    bottom: 0;
+    right: 0;
+  }
+
+  .modal-mask .modal.modal > h3 {
+    margin: 0 0 2px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+  .modal-mask .modal.modal .modal-line {
+    margin: 1.5px 0;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.modal .btn-row {
+    gap: 6px;
+    margin: 2px -10px 0;
+    padding: 3px 10px 4px;
+  }
+  .modal-mask .modal.modal .btn-row button {
+    min-height: 36px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+    line-height: 1.12;
+  }
+  .modal-mask .modal.modal .btn-row button.primary {
+    min-height: 38px;
+  }
+  .modal-mask .modal.modal .btn-row .btn-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+  }
+  /* any other button inside a dialog stays a comfortable tap target (>= 32 px) */
+  .modal-mask .modal.modal button {
+    min-height: 32px;
+  }
+
+  /* ---------- deed card (buy / auction) ---------- */
+  .modal-mask .modal.modal .property-card {
+    margin: 2px 1px;
+    border-width: 1.5px;
+  }
+  .modal-mask .modal.modal .property-card > .orn {
+    width: 15px;
+    height: 15px;
+  }
+  .modal-mask .modal.modal .property-card > .orn-tl {
+    top: 0;
+    left: 0;
+  }
+  .modal-mask .modal.modal .property-card > .orn-tr {
+    top: 0;
+    right: 0;
+  }
+  .modal-mask .modal.modal .property-card > .orn-bl {
+    bottom: 0;
+    left: 0;
+  }
+  .modal-mask .modal.modal .property-card > .orn-br {
+    bottom: 0;
+    right: 0;
+  }
+  .modal-mask .modal.modal .property-head {
+    padding: 2px 6px 2px;
+    font-size: 13px;
+    line-height: 1.1;
+    letter-spacing: 1.2px;
+    border-bottom-width: 1.5px;
+  }
+  .modal-mask .modal.modal .property-kicker {
+    margin-bottom: 0;
+    font-size: 9px;
+    line-height: 1.12;
+    letter-spacing: 1.4px;
+  }
+  .modal-mask .modal.modal .property-zone {
+    margin-top: 0;
+    font-size: 10.5px;
+    line-height: 1.12;
+  }
+  .modal-mask .modal.modal .property-body {
+    padding: 2px 9px 3px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.modal .rent-table {
+    margin: 0;
+  }
+  .modal-mask .modal.modal .rent-table td {
+    padding: 0.5px 3px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.modal .property-mortgage {
+    margin-top: 1px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.modal .wu-deed-status {
+    margin-top: 1px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.modal .wu-deed-status .wu-prot-chip {
+    padding: 0 5px;
+    font-size: 9px;
+  }
+
+  /* ---------- drawn card popup ("Thẻ bài") ---------- */
+  .modal-mask .modal.modal .drawn-card {
+    width: min(210px, 100%);
+    padding: 6px 9px 6px;
+    border-width: 1.5px;
+  }
+  /* CardModal renders its drawn-card with inline position:static, so the card's corner SVGs would
+     anchor to the modal itself (double ornament + 4 px negative overflow). The modal already draws its own corners. */
+  .modal-mask .modal.modal .drawn-card > .orn {
+    display: none;
+  }
+  .modal-mask .modal.modal .drawn-card .card-symbol {
+    font-size: 24px;
+    line-height: 1.05;
+  }
+  .modal-mask .modal.modal .drawn-card .card-deck {
+    margin: 1px 0 3px;
+    font-size: 11px;
+    line-height: 1.15;
+    letter-spacing: 1px;
+  }
+  .modal-mask .modal.modal .drawn-card .card-text {
+    padding: 3px 6px;
+    font-size: 11px;
+    line-height: 1.28;
+  }
+
+  /* ---------- card toast (Palantír / Gandalf event popup) ---------- */
+  .drawn-card.toast-card.toast-card {
+    top: calc(38px + var(--sat));
+    width: min(210px, 40vw);
+    margin-left: calc(-1 * min(105px, 20vw));
+    max-height: calc(100dvh - 46px - var(--sab));
+    padding: 6px 8px 6px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .drawn-card.toast-card.toast-card > .orn {
+    width: 14px;
+    height: 14px;
+  }
+  .drawn-card.toast-card.toast-card > .orn-tl {
+    top: 0;
+    left: 0;
+  }
+  .drawn-card.toast-card.toast-card > .orn-tr {
+    top: 0;
+    right: 0;
+  }
+  .drawn-card.toast-card.toast-card > .orn-bl {
+    bottom: 0;
+    left: 0;
+  }
+  .drawn-card.toast-card.toast-card > .orn-br {
+    bottom: 0;
+    right: 0;
+  }
+  .drawn-card.toast-card.toast-card .card-symbol {
+    font-size: 22px;
+    line-height: 1.05;
+  }
+  .drawn-card.toast-card.toast-card .card-deck {
+    margin: 1px 0 3px;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .drawn-card.toast-card.toast-card .card-text {
+    padding: 3px 5px;
+    font-size: 11px;
+    line-height: 1.28;
+  }
+
+  /* ---------- build / mortgage list ---------- */
+  .modal-mask .modal.modal .manage-list {
+    gap: 3px;
+    margin: 4px 0;
+  }
+  .modal-mask .modal.modal .manage-item {
+    gap: 5px;
+    padding: 3px 5px;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .modal-mask .modal.modal .group-tag {
+    width: 10px;
+    height: 10px;
+  }
+  .modal-mask .modal.modal .manage-actions {
+    gap: 3px;
+  }
+  .modal-mask .modal.modal .manage-actions button {
+    min-height: 32px;
+    padding: 2px 6px;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .modal-mask .modal.modal .wu-prot-chip {
+    padding: 0 5px;
+    font-size: 9px;
+  }
+
+  /* ---------- trade ---------- */
+  .modal-mask .modal.modal .setup-row {
+    gap: 5px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.modal .setup-row button {
+    min-height: 32px;
+    padding: 3px 8px;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .modal-mask .modal.modal .trade-cols {
+    gap: 10px;
+  }
+  .modal-mask .modal.modal .trade-cols h4 {
+    margin: 4px 0 2px;
+    font-size: 11.5px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.modal .trade-tile {
+    margin: 1.5px 0;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .modal-mask .modal.modal .trade-tile input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0 4px 0 0;
+    vertical-align: middle;
+  }
+  .modal-mask .modal.modal .trade-cols input[type="number"] {
+    width: 84px;
+    min-height: 32px;
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+
+  /* ---------- rules ("Luật chơi") ---------- */
+  .modal-mask .modal.modal.rules-modal {
+    width: min(600px, calc(100vw - 16px - var(--sal) - var(--sar)));
+  }
+  .modal-mask .modal.modal.rules-modal .rune-divider {
+    gap: 6px;
+    margin: 2px 0;
+    font-size: 9px;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-sec {
+    margin: 1px 0;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-sec h4 {
+    margin: 1px 0;
+    font-size: 11.5px;
+    line-height: 1.15;
+    letter-spacing: 0.6px;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-note {
+    margin: 0 0 2px;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-list {
+    gap: 3px 8px;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-item {
+    gap: 5px;
+    padding: 2px 5px;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-icon {
+    font-size: 14px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-tag {
+    font-size: 9.5px;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-units {
+    gap: 1px;
+    margin-top: 2px;
+    font-size: 11px;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-item-plain {
+    padding: 0;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-wheel {
+    margin: 1px 0 3px;
+    font-size: 11px;
+  }
+  .modal-mask .modal.modal.rules-modal .wu-wheel th,
+  .modal-mask .modal.modal.rules-modal .wu-wheel td {
+    padding: 2px 2px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.modal.rules-modal .wu-wheel thead th {
+    font-size: 9px;
+  }
+  .modal-mask .modal.modal.rules-modal .wu-wheel tbody th {
+    padding-left: 4px;
+    font-size: 9.5px;
+  }
+  .modal-mask .modal.modal.rules-modal .wu-wheel td {
+    font-size: 11px;
+  }
+  .modal-mask .modal.modal.rules-modal .rules-keys kbd {
+    padding: 0 4px;
+    font-size: 10px;
+  }
+
+  /* ---------- game over ---------- */
+  .modal-mask .modal.modal.gameover.wide {
+    width: min(700px, calc(100vw - 16px - var(--sal) - var(--sar)));
+    padding: 3px 10px 0;
+  }
+  .modal-mask .modal.modal.gameover .victory-banner {
+    margin: -1px -4px 1px;
+    padding: 1px 4px 1px;
+  }
+  .modal-mask .modal.modal.gameover .victory-ring svg {
+    width: 20px;
+    height: 20px;
+  }
+  .modal-mask .modal.modal.gameover .victory-banner h2 {
+    font-size: 14px;
+    line-height: 1.12;
+  }
+  .modal-mask .modal.modal.gameover .victory-sub {
+    margin-top: 1px;
+    font-size: 9.5px;
+    line-height: 1.15;
+    letter-spacing: 1.6px;
+  }
+  .modal-mask .modal.modal.gameover .go-summary {
+    gap: 4px;
+    margin: 3px 0;
+  }
+  .modal-mask .modal.modal.gameover .go-stat {
+    gap: 0;
+    padding: 2px 2px;
+  }
+  .modal-mask .modal.modal.gameover .go-stat b {
+    font-size: 14px;
+    line-height: 1.05;
+  }
+  .modal-mask .modal.modal.gameover .go-stat span {
+    font-size: 10px;
+    line-height: 1.12;
+  }
+  .modal-mask .modal.modal.gameover .rune-divider {
+    margin: 2px 0;
+    font-size: 9px;
+  }
+  .modal-mask .modal.modal.gameover .ranking-title {
+    margin: 1px 0;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.modal.gameover .go-table {
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.modal.gameover .go-table th,
+  .modal-mask .modal.modal.gameover .go-table td {
+    padding: 1.5px 3px;
+  }
+  .modal-mask .modal.modal.gameover .go-table th {
+    letter-spacing: 0;
+    white-space: normal;
+  }
+  .modal-mask .modal.modal.gameover .go-chron {
+    max-height: 44px;
+    margin: 2px 0;
+    padding-left: 18px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.modal.gameover .go-foot {
+    gap: 6px;
+  }
+
+  /* ---------- debt warning banner (HUD above the action bar) ---------- */
+  .debt-banner.debt-banner {
+    max-width: min(420px, calc(100vw - 180px - var(--sal) - var(--sar)));
+    padding: 4px 9px;
+    font-size: 11.5px;
+    line-height: 1.25;
+    border-width: 1.5px;
+  }
+}

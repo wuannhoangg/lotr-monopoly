@@ -1,0 +1,238 @@
+/* Bảng "Anh hùng" trên điện thoại xoay ngang (viewport thấp, rộng).
+   Chỉ áp dụng cho dock đang mở bảng Anh hùng (.wu-dock:has(.wu-hero .wu-hero-head)); màn hình desktop và bảng Thành trì
+   không bị ảnh hưởng. File được import từ Hero.tsx (sau index.css / phone.css trong bundle).
+
+   Sửa lỗi QA (phone3):
+   - .wu-dock trước đây bị giới hạn max-height: calc(100% - 50px) và co theo nội dung, còn danh sách phép
+     (.wu-spell-list) lại có max-height: 44vh + overflow-y: auto riêng -> hai vùng cuộn lồng nhau, thẻ phép
+     cuối bị cắt giữa chừng, muốn xem hết phải cuộn trong cuộn ngoài, đầu nội dung trôi mất khi cuộn.
+   - Nút thu gọn / đóng chỉ 26x24 px và sát nội dung.
+   Cách sửa: dock chiếm trọn chiều cao rail (nằm trong viewport, đã trừ safe-area nhờ --sat/--sab của rail),
+   header cố định (flex: none, không cuộn) với nút chạm >= 40 px, và chỉ còn MỘT vùng cuộn là .wu-dock-body;
+   danh sách phép bỏ cuộn lồng để cuộn theo toàn bộ nội dung tới tận .wu-cast. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  /* Header cố định gọn, chừa chỗ cho hai nút chạm 40 px; có khoảng hở trước nội dung */
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-head {
+    flex: none;
+    gap: 2px;
+    padding: 4px 4px 4px 8px;
+    border-bottom: 1px dashed var(--gold-dk);
+  }
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-head .wu-dock-icon {
+    font-size: 14px;
+    flex: none;
+  }
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-head h4 {
+    min-width: 0;
+    font-size: 11.5px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-head .wu-dock-btn {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  /* Một vùng cuộn duy nhất bên trong panel; overscroll không kéo theo bàn cờ / trang */
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: 8px 10px 8px 12px;
+    scroll-padding-top: 8px;
+  }
+
+  /* Đầu nội dung không bị dính sát mép header; khối cuối bớt đệm để thẻ phép cuối vừa trọn khung cuộn */
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-hero-head {
+    margin-top: 0;
+  }
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-hero > .wu-sec:last-child {
+    padding-bottom: 0;
+  }
+
+  /* Bỏ vùng cuộn lồng của danh sách phép: cuộn theo .wu-dock-body để thấy hết thẻ cuối và khối niệm phép */
+  .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-spell-list {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+
+/* ================================================================================================================
+   COMPACT hero dock for very small landscape phones (568x320, 667x375, 700x300)
+   Scoped strictly to (max-width: 720px) and (max-height: 400px) in landscape (740x360+, 852x393, 932x430,
+   tablet, desktop and portrait untouched). The dock shrinks 200 -> 158 px and its header, text, spell grid and
+   buttons shrink ~20-30 %: labels >= 8 px, every button / select keeps a 32 px touch target. The prefix mirrors
+   the rules above (plus .app) and sits later in the file, so it wins on specificity and source order. */
+@media (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  .app .wu-rail.has-dock:has(.wu-hero .wu-hero-head) {
+    width: 158px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-head {
+    gap: 2px;
+    padding: 2px 2px 2px 6px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-head .wu-dock-icon {
+    font-size: 11px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-head h4 {
+    font-size: 9.5px;
+    letter-spacing: 0.2px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-head .wu-dock-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) > .wu-dock-body {
+    padding: 5px 6px 5px 8px;
+    scroll-padding-top: 5px;
+    font-size: 10.5px;
+  }
+
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-hero-head {
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-hero-icon {
+    font-size: 22px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-hero-name {
+    font-size: 12px;
+    letter-spacing: 0.3px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-hero-sub {
+    font-size: 10px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-stats-row {
+    gap: 4px;
+    margin: 5px 0 1px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-stats-row > div {
+    padding: 3px 1px;
+    border-radius: 4px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-stats-row span {
+    font-size: 8px;
+    letter-spacing: 0.3px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-stats-row b {
+    font-size: 11px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-sec {
+    padding: 5px 0 4px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-sec h4 {
+    margin-bottom: 3px;
+    font-size: 10px;
+    letter-spacing: 0.4px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-row {
+    gap: 5px;
+    margin-bottom: 3px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-chip {
+    padding: 1px 5px;
+    font-size: 8.5px;
+    border-radius: 7px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-note,
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-line,
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-empty {
+    margin: 2px 0;
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-wide {
+    min-height: 32px;
+    padding: 3px 7px;
+    font-size: 10px;
+    border-radius: 6px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-wide {
+    margin-top: 4px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-spell-list {
+    gap: 5px;
+    padding: 1px 2px 1px 1px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-tier {
+    gap: 3px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-tier-head {
+    margin-bottom: 2px;
+    padding-bottom: 1px;
+    font-size: 8.5px;
+    letter-spacing: 0.5px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-spell {
+    gap: 2px;
+    min-height: 32px;
+    padding: 4px 5px;
+    font-size: 8.5px;
+    border-radius: 5px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-spell b {
+    font-size: 8.5px;
+    letter-spacing: 0.2px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-spell small {
+    font-size: 8px;
+    line-height: 1.2;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-spell-name {
+    gap: 3px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-spell-name .ui-icon {
+    width: 11px !important;
+    height: 11px !important;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-spell-meta {
+    gap: 1px 5px;
+    font-size: 8px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-cost {
+    padding: 0 4px;
+    font-size: 8px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-select {
+    gap: 4px;
+    margin: 4px 0;
+    font-size: 9.5px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-select > span {
+    font-size: 8.5px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-select select {
+    min-height: 32px;
+    padding: 2px 4px;
+    font-size: 10.5px;
+    border-radius: 4px;
+  }
+  .app .wu-rail.has-dock > .wu-dock:has(.wu-hero .wu-hero-head) .wu-cast {
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+}

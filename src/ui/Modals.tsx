@@ -25,6 +25,7 @@ import { DECK_INFO, S, money } from "./strings";
 import { Corners } from "./Ornaments";
 import { useFxSettled } from "./useFxSettled";
 import { useViewer } from "./viewer";
+import "./phone-modals.css";
 
 // ---------------------------------------------------------------- Mua đất
 

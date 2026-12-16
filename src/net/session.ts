@@ -1,6 +1,8 @@
 // Shared contracts for host.ts and client.ts: the game sink (how a net session drives the game store),
-// timing constants (injectable so tests run fast), the per-tab rejoin token (guest) and the saved room (host).
-// Both live in sessionStorage: they belong to one tab and survive a reload of that tab, not a new tab or a restart.
+// timing constants (injectable so tests run fast), the rejoin token (guest) and the saved room (host).
+// The host's saved room lives in sessionStorage (one tab, survives a reload of that tab).
+// The guest's seat token lives in sessionStorage (same tab reload) AND in localStorage per room with a 3 h expiry,
+// so a phone that closed the tab (iOS often drops background tabs) can open the invite link again and get its seat back.
 import type { GameState, Action, AiDifficulty, PersonalityId } from "../game/types";
 import type { ChatMessage, SeatKind } from "./protocol";
 import { isValidRoomCode } from "./code";
@@ -69,23 +71,29 @@ export const DEFAULT_TIMING: NetTiming = {
   aiDelayMs: 700,
   fxWaitMs: 250,
   pingMs: 3_000,
-  joinTimeoutMs: 12_000,
+  joinTimeoutMs: 20_000,
   // a host reload is recoverable (the saved room comes back under the same id); a closed tab is not.
   // The room is kept AWAY_MAX_MS (3 min) while the host is away: see DESIGN-MULTIPLAYER.md 10e.
   hostBackMs: AWAY_MAX_MS,
   hostSilentMs: 10_000,
   hostAwayNoticeMs: HOST_AWAY_NOTICE_MS,
   hostUnloadMaxMs: HOST_UNLOAD_MAX_MS,
-  livenessMs: 12_000,
+  // generous for a weak phone/GC stall: pings are every 3 s, a dropped seat only starts a 30 s grace anyway
+  livenessMs: 22_000,
   guestAwayMaxMs: AWAY_MAX_MS,
   retryMs: 1_500,
   retryMaxMs: 8_000,
 };
 
-// ------------------------------------------------------------------ guest: rejoin token (sessionStorage, per tab)
+// ------------------------------------------------------------------ guest: rejoin token
+// sessionStorage: this tab (survives a reload). localStorage: per room, with an expiry, so a new tab / reopened
+// link gets the same seat back. The token only proves a seat in that room (random, no personal data).
 
 const TOKEN_KEY = "middle-earth-monopoly:net-session-v1";
+const TOKEN_STORE_KEY = "middle-earth-monopoly:net-rejoin-v2";
 const HOST_KEY = "middle-earth-monopoly:net-host-v1";
+/** How long a guest seat token is kept in localStorage (3 hours). */
+export const REJOIN_TTL_MS = 3 * 60 * 60 * 1000;
 
 interface RejoinRecord {
   code: string;
@@ -103,9 +111,50 @@ function readRejoin(): RejoinRecord | undefined {
   }
 }
 
+type StoredTokens = Record<string, { token: string; exp: number }>;
+
+/** Stored tokens for every room, without the expired or malformed ones. `pruned` is true when the raw store had junk. */
+function readStoredTokens(now: number): { map: StoredTokens; pruned: boolean } {
+  const map: StoredTokens = {};
+  try {
+    const raw = globalThis.localStorage?.getItem(TOKEN_STORE_KEY);
+    if (!raw) return { map, pruned: false };
+    const d = JSON.parse(raw) as unknown;
+    if (typeof d !== "object" || d === null || Array.isArray(d)) return { map, pruned: true };
+    let pruned = false;
+    for (const [code, v] of Object.entries(d as Record<string, unknown>)) {
+      if (!isValidRoomCode(code) || typeof v !== "object" || v === null) {
+        pruned = true;
+        continue;
+      }
+      const { token, exp } = v as { token?: unknown; exp?: unknown };
+      if (typeof token !== "string" || token.length === 0 || token.length > 64 || typeof exp !== "number" || !(exp > now)) {
+        pruned = true;
+        continue;
+      }
+      map[code] = { token, exp };
+    }
+    return { map, pruned };
+  } catch {
+    return { map, pruned: true };
+  }
+}
+
+function writeStoredTokens(map: StoredTokens): void {
+  try {
+    if (Object.keys(map).length === 0) globalThis.localStorage?.removeItem(TOKEN_STORE_KEY);
+    else globalThis.localStorage?.setItem(TOKEN_STORE_KEY, JSON.stringify(map));
+  } catch {
+    // quota or blocked storage: the token only lives in sessionStorage for this tab
+  }
+}
+
 export function loadRejoin(code: string): string | undefined {
   const r = readRejoin();
-  return r && r.code === code ? r.token : undefined;
+  if (r && r.code === code) return r.token;
+  const { map, pruned } = readStoredTokens(Date.now());
+  if (pruned) writeStoredTokens(map);
+  return map[code]?.token;
 }
 
 /** The saved guest room of this tab, whatever its code (for resuming after a reload). */
@@ -120,9 +169,40 @@ export function saveRejoin(code: string, token: string): void {
   } catch {
     // nothing to do
   }
+  const now = Date.now();
+  const { map } = readStoredTokens(now);
+  map[code] = { token, exp: now + REJOIN_TTL_MS };
+  writeStoredTokens(map);
 }
 
-export function clearRejoin(): void {
+/** Clears this tab's token, and (when a code is given) the saved token of that room in localStorage; no code = all. */
+export function clearRejoin(code?: string): void {
+  try {
+    if (code === undefined) {
+      globalThis.sessionStorage?.removeItem(TOKEN_KEY);
+    } else {
+      const raw = globalThis.sessionStorage?.getItem(TOKEN_KEY);
+      if (raw) {
+        let clear = true;
+        try {
+          clear = (JSON.parse(raw) as { code?: unknown }).code === code;
+        } catch {
+          clear = true;
+        }
+        if (clear) globalThis.sessionStorage?.removeItem(TOKEN_KEY);
+      }
+    }
+  } catch {
+    // nothing to do
+  }
+  const { map } = readStoredTokens(Date.now());
+  if (code === undefined) for (const k of Object.keys(map)) delete map[k];
+  else delete map[code];
+  writeStoredTokens(map);
+}
+
+/** Clears only this tab's token (sessionStorage), leaving the room's saved token in localStorage alone. */
+export function clearSessionRejoin(): void {
   try {
     globalThis.sessionStorage?.removeItem(TOKEN_KEY);
   } catch {

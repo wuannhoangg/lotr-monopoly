@@ -1,7 +1,8 @@
 // AI legality test: plays 100 AI-only games and asserts the engine never refuses a proposal from nextAiAction.
-// A refused proposal leaves the state unchanged (the same test the network host uses).
+// A refused proposal leaves the gameplay state unchanged (events reset + a log line do not count); the check uses
+// the engine's actionChangedState helper, the same one the AI guard and the network host use.
 // Usage: npx tsx scripts/ai-legal-test.ts
-import { createGame, applyAction } from "../src/game/engine";
+import { actionChangedState, createGame, applyAction } from "../src/game/engine";
 import { nextAiAction, actorOf } from "../src/game/ai";
 import { PERSONALITY_ORDER } from "../src/game/aiWeights";
 import type { AiDifficulty, GameState, Rng } from "../src/game/types";
@@ -46,7 +47,7 @@ for (let seed = 1; seed <= GAMES; seed++) {
     }
     actions++;
     const next = applyAction(s, a, rng);
-    if (JSON.stringify(next) === JSON.stringify(s)) {
+    if (!actionChangedState(s, next)) {
       refused++;
       const key = a.type === "cast" ? `cast:${a.spell}` : a.type;
       refusedKinds[key] = (refusedKinds[key] ?? 0) + 1;
@@ -54,6 +55,30 @@ for (let seed = 1; seed <= GAMES; seed++) {
       break;
     }
     s = next;
+  }
+}
+
+// Detector self-check: a refused action only resets events and appends a log line, and must still count as refused;
+// a legal action (endTurn) must count as a change.
+{
+  const base = createGame(
+    [
+      { name: "A", isAI: false },
+      { name: "B", isAI: false },
+    ],
+    makeRng(7),
+  );
+  base.phase = "action";
+  base.events = [];
+  const refusedState = applyAction(base, { type: "scout" }, makeRng(7));
+  if (actionChangedState(base, refusedState)) {
+    console.log("FAIL: actionChangedState treats a refused action (log-only change) as a state change");
+    process.exit(1);
+  }
+  const legalState = applyAction(base, { type: "endTurn" }, makeRng(7));
+  if (!actionChangedState(base, legalState)) {
+    console.log("FAIL: actionChangedState misses a legal action");
+    process.exit(1);
   }
 }
 

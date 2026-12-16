@@ -5,6 +5,7 @@ import { CLASS_LABEL, STANCE_LABEL, TACTIC_VS_STANCE } from "../game/units";
 import type { Squad, Stance, UnitClass } from "../game/types";
 import { S } from "./strings";
 import { STANCES, TACTICS, bestTactic, unitOf } from "./warLogic";
+import "./phone-war.css";
 
 export function ClassBadge({ cls }: { cls: UnitClass }) {
   return <span className={`wu-cls wu-cls-${cls}`}>{CLASS_LABEL[cls]}</span>;

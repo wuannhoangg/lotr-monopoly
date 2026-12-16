@@ -16,8 +16,24 @@ import { FxLayer } from "../fx";
 import { PerfProbe } from "../world/perfProbe";
 import { QualityGovernor, useQuality } from "../world/quality";
 import { ShadowCadence } from "../world/shadowCadence";
+import { preloadModels } from "../assets/Model";
+import { WORLD_ROLES } from "../world/models/prop";
+import { preloadBoardLandmarks } from "../world/frame";
+import { preloadYardDecor } from "../world/yardDecor";
+
+// The game scene is the only place that needs the model files: start the used sets here (first render of a game),
+// never at module load, so the main menu downloads no GLB at all.
+let modelsPreloaded = false;
+function preloadGameModels(): void {
+  if (modelsPreloaded) return;
+  modelsPreloaded = true;
+  preloadModels(WORLD_ROLES);
+  preloadBoardLandmarks();
+  preloadYardDecor();
+}
 
 export function Scene({ game, pieces }: { game: GameState; pieces: number[] }) {
+  preloadGameModels();
   // quality presets (see src/world/quality.tsx): pixel ratio, shadows, bloom and MSAA follow the level
   const { preset: q } = useQuality();
   return (

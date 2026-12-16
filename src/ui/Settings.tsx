@@ -7,6 +7,7 @@ import { SPEED_OPTIONS, setFxSpeed, useFxSpeed } from "../fx/speed";
 import { setCameraMode, useCameraMode, type CameraMode } from "../world/cameraMode";
 import { Corners, RuneDivider } from "./Ornaments";
 import { Icon } from "./icons";
+import "./phone-menu.css";
 
 const QUALITY_OPTIONS: { id: Quality; label: string; desc: string }[] = [
   { id: "low", label: "Thấp", desc: "Ít bóng đổ và hạt, phù hợp máy yếu hoặc điện thoại" },
@@ -48,7 +49,7 @@ export function SettingsModal({
   }, [onClose]);
 
   return (
-    <div className="modal-mask" onClick={onClose}>
+    <div className="modal-mask settings-mask" onClick={onClose}>
       <div
         className="panel modal settings-modal"
         role="dialog"
@@ -61,6 +62,7 @@ export function SettingsModal({
           <Icon name="settings" size={18} /> Thiết lập
         </h3>
 
+        <div className="settings-body">
         <section className="settings-sec">
           <div className="settings-row">
             <span className="settings-label">Âm thanh</span>
@@ -179,6 +181,7 @@ export function SettingsModal({
             <span className="settings-static">Tiếng Việt</span>
           </div>
         </section>
+        </div>
 
         <div className="btn-row settings-foot">
           {onTutorial && <button onClick={onTutorial}>📖 Xem lại hướng dẫn</button>}

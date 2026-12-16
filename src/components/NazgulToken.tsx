@@ -7,13 +7,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { gsap } from "gsap";
-import { Model, preloadModels } from "../assets/Model";
+import { Model } from "../assets/Model";
 import { useStore } from "../store";
 import { tileCenter } from "./positions";
 import { fx } from "../fx/particles";
 import { sfx } from "../fx/sound";
-
-preloadModels(["monster_fellbeast", "monster_nazgul"]);
 
 /** Cruising height above the board (the tile plate top is at y = 0.32). */
 const HOVER_Y = 2.0;

@@ -50,8 +50,9 @@ const objs = new Set<WfObj>();
 let snap: WfModel[] = [];
 const subs = new Set<() => void>();
 
+/** Roles that wfWar / wfSpell / wfRing / wfArcane mount on this stage (no unused roles). */
 const PRELOAD: ModelRole[] = [
-  "unit_knight", "unit_knight_plate", "unit_goblin", "unit_goblin_spear", "unit_ogre", "unit_horse_white",
+  "unit_knight", "unit_knight_plate", "unit_goblin", "unit_ogre", "unit_horse_white",
   "unit_archer", "unit_siege", "unit_catapult", "monster_balrog", "monster_gollum", "monster_mumak",
   "unit_warg", "monster_eagle", "monster_dragon", "monster_fellbeast", "monster_nazgul", "prop_rock",
   "prop_ring", "prop_forge", "prop_banner", "hero_hobbit", "hero_elf", "hero_dwarf", "hero_wizard", "hero_orc",
@@ -185,7 +186,28 @@ function tick(dt: number): void {
 export function WfStage() {
   const list = useSyncExternalStore(subscribe, getSnap, getSnap);
   useEffect(() => {
-    preloadModels(PRELOAD);
+    // War models only appear once a battle or spell starts: let the board's own models load first, then fetch these
+    // in idle time. The timeout bounds the wait so they are ready long before the first cinematic on a slow link.
+    let cancelled = false;
+    const start = () => {
+      if (!cancelled) preloadModels(PRELOAD);
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(start, { timeout: 1500 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+      };
+    }
+    const id = window.setTimeout(start, 900);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
   }, []);
   useFrame((_s, dt) => tick(Math.min(dt, 0.1)));
   return (

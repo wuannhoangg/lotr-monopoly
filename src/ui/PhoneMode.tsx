@@ -9,8 +9,12 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useStore } from "../store";
 import { PHONE_S } from "./strings";
 import { isSmallScreen, writeUiFlag } from "./uiPrefs";
+import "./phone-modehint.css";
 
 const FOLD_KEY = "middle-earth-monopoly:phone-folded"; // sessionStorage: panels folded once for this phone session
+
+const IOS_HINT_SHORT = "Chia sẻ › Thêm vào Màn hình chính"; // one-line label for the compact pill (full text in PHONE_S.iosHint)
+const IOS_HINT_AUTO_MS = 10000; // the pill dismisses itself after 10 s of play (and any touch outside it dismisses it sooner)
 
 const PORTRAIT_OK_KEY = "middle-earth-monopoly:phone-portrait-ok"; // sessionStorage: "Cứ chơi dọc" for this session
 const IOS_HINT_KEY = "middle-earth-monopoly:phone-ios-hint"; // localStorage: hint dismissed for good
@@ -173,6 +177,25 @@ export function PhoneMode() {
   }, []);
 
   const showOverlay = portraitPhone && !portraitOk;
+  const showIosHint = started && !showOverlay && iosHint && coarse;
+
+  // the compact iOS hint is a one-time nudge: it goes away after ~10 s of play, and any touch outside it
+  // (the board, the roll button, any control) dismisses it as well; dismissal is remembered like the button
+  useEffect(() => {
+    if (!showIosHint) return;
+    const timer = globalThis.setTimeout(dismissIos, IOS_HINT_AUTO_MS);
+    const onPointerDown = (e: PointerEvent) => {
+      const t = e.target;
+      if (t instanceof Element && t.closest(".phone-ios-hint")) return;
+      dismissIos();
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      globalThis.clearTimeout(timer);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [showIosHint, dismissIos]);
+
   return (
     <>
       {showOverlay && (
@@ -185,9 +208,9 @@ export function PhoneMode() {
           </button>
         </div>
       )}
-      {!showOverlay && iosHint && coarse && (
-        <div className="phone-ios-hint" role="note">
-          <span>{PHONE_S.iosHint}</span>
+      {showIosHint && (
+        <div className="phone-ios-hint" role="note" title={PHONE_S.iosHint} aria-label={PHONE_S.iosHint}>
+          <span>{IOS_HINT_SHORT}</span>
           <button type="button" onClick={dismissIos}>
             {PHONE_S.iosHintOk}
           </button>

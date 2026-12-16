@@ -244,7 +244,9 @@ function World({ wide, reduced }: { wide: boolean; reduced: boolean }) {
 /** Nền 3D toàn màn hình của menu. Đặt trong .menu-canvas (position: fixed). */
 export function MenuScene() {
   const { level } = useQuality();
-  const phone = useMedia("(max-width: 720px)");
+  // Phones in portrait (narrow) and in landscape (short screen + touch pointer: 852x393, 874x402, 932x430...).
+  // Desktop (e.g. 1440x900 with a mouse) matches neither and keeps its original menu settings.
+  const phone = useMedia("(max-width: 720px), (pointer: coarse) and (max-height: 500px)");
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const visible = useTabVisible();
   const wide = !phone;

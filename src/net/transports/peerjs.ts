@@ -237,8 +237,12 @@ class PeerRoom implements TransportRoom {
       this.redialSoon();
       return;
     }
-    // a refused reconnect (id still held by the broker) is retried by the broker timer, not shown
-    if (err.type === "unavailable-id") return;
+    // a refused rebuild (id still held by the broker): PeerJS destroys the peer right after this error, so the broker
+    // timer would have nothing to reconnect. Schedule another rebuild under the same id (host) / a fresh id (guest).
+    if (err.type === "unavailable-id") {
+      this.armRebuild();
+      return;
+    }
     this.errorEmitter.emit(err.message || String(err.type));
   }
 
@@ -267,12 +271,12 @@ class PeerRoom implements TransportRoom {
     this.brokerTimer = setTimeout(() => {
       this.brokerTimer = null;
       if (this.left) return;
-      if (this.brokerFails > REBUILD_AFTER) {
+      if (this.brokerFails > REBUILD_AFTER || this._peer.destroyed) {
         this.rebuild();
         return;
       }
       // reconnectBroker arms the next retry: a reconnect that never answers is retried by that timer
-      if (this._peer.disconnected && !this._peer.destroyed) this.reconnectBroker();
+      if (this._peer.disconnected) this.reconnectBroker();
     }, wait);
   }
 

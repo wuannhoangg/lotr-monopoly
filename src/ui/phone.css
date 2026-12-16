@@ -740,3 +740,54 @@
     top: calc(42px + var(--sat));
   }
 }
+
+/* ---------- Phone portrait (after "Cứ chơi dọc"): usable HUD, never touching landscape/desktop ---------- */
+@media (orientation: portrait) and (max-width: 680px) {
+  /* Android/Chromium fullscreen button: the bottom-left corner is the first action button ("Thành trì") in the
+     portrait action grid, so the button covered it (QA: 53% overlap in every in-game state). The top-left corner
+     is free (tools sit top right, the turn pill starts at 52 px, the player strip at 118 px). */
+  .app .phone-fs-btn {
+    top: calc(6px + var(--sat));
+    left: calc(6px + var(--sal));
+    right: auto;
+    bottom: auto;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* touch targets: fold the player board / chronicle, and the action-bar fold handle, are >= 40 px */
+  .app .hud-left .hud-title {
+    width: 40px;
+    min-width: 40px;
+  }
+  .app .hud-left .hud-fold,
+  .app .hud-fold {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .app .wu-rail .log-tool,
+  .app .log-panel .log-tool {
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 6px;
+  }
+  /* trim the chronicle title padding so the taller 40 px tool button keeps the panel at its old height
+     (it ended at y 312 and touched the iOS hint pill at y 304) */
+  .app .wu-rail .log-title {
+    padding-top: 3px;
+    padding-bottom: 2px;
+  }
+  .app .action-bar .action-fold {
+    height: 40px;
+    min-height: 40px;
+  }
+  /* the action bar grew by 24 px (fold handle), so the decision banner above it moves up by the same amount */
+  .app .above-bar:not(.bar-folded) {
+    bottom: calc(184px + var(--sab));
+  }
+}

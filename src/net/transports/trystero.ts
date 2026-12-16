@@ -4,9 +4,9 @@
 // Optional TURN from build-time env (public in the bundle; see DESIGN-MULTIPLAYER.md section 12).
 import { joinRoom } from "trystero";
 import type { Transport, TransportRoom, Unsub } from "../transport";
-import { turnFromEnv } from "../ice";
+import { turnFromEnv, turnServers } from "../ice";
 
-export { turnFromEnv };
+export { turnFromEnv, turnServers };
 
 export const TRYSTERO_APP_ID = "middle-earth-monopoly-v1";
 const ACTION_NAME = "mm1";
@@ -33,7 +33,9 @@ export function createTrysteroTransport(
         {
           appId: TRYSTERO_APP_ID,
           relayConfig: { urls: PINNED_RELAY_URLS, redundancy: PINNED_RELAY_REDUNDANCY },
-          turnConfig: opts.turnConfig ?? turnFromEnv(),
+          // same TURN list as the PeerJS transport: the public PeerJS relay plus any VITE_TURN_* relay, so both
+          // transports have the same relay fallback (see ice.ts for why and for the default's origin)
+          turnConfig: opts.turnConfig ?? turnServers(),
         },
         roomId,
       );

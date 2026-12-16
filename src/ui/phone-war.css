@@ -1,0 +1,790 @@
+/* Sửa lỗi QA responsive cho họ giao diện chiến tranh (được import từ Siege.tsx / Fortress.tsx / WarCommon.tsx,
+   sau index.css và phone.css).
+   1) Hộp "Vây hãm thành trì" (.modal.wu-siege) trên điện thoại / cửa sổ thấp:
+      - trước đây cả modal cuộn và .btn-row.wu-siege-actions dính đáy (sticky) phủ lên nội dung, nút chiến thuật
+        ("Bao vây") nằm dưới đáy viewport / bị footer che.
+      - nay modal là cột flex: tiêu đề + văn tự + footer cố định, thân (.wu-siege-body) cuộn riêng, footer không
+        phủ lên thân; bảng dự báo gom thành 3 thẻ chiến thuật ngang để cả 3 nút luôn nằm trong viewport.
+      - portrait: đưa cột dự báo lên đầu thân để 3 nút chiến thuật hiện ngay khi mở.
+   2) Nút dock "▾" / "✕" (.wu-dock-btn) của bảng Thành trì (và dock đang thu gọn) chỉ 26x24px -> nâng vùng chạm
+      lên 40x40px trên điện thoại. Chỉ áp dụng trong media query điện thoại nên giao diện desktop giữ nguyên. */
+
+/* ================= Điện thoại xoay ngang / cửa sổ thấp ================= */
+@media (max-height: 520px) and (orientation: landscape) {
+  /* ---------- Vây hãm thành trì ---------- */
+  .modal-mask .modal.wu-siege.wu-siege {
+    display: flex;
+    flex-direction: column;
+    width: min(900px, calc(100vw - 12px - var(--sal) - var(--sar)));
+    max-width: calc(100vw - 12px - var(--sal) - var(--sar));
+    max-height: calc(100dvh - 14px - var(--sat) - var(--sab));
+    padding: 6px 12px 0;
+    overflow: visible;
+    font-size: 12.5px;
+  }
+  .modal.wu-siege.wu-siege > .corners {
+    flex: none;
+  }
+  .modal.wu-siege.wu-siege > h3 {
+    flex: none;
+    margin: 0 0 2px;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .modal.wu-siege.wu-siege > .wu-intro {
+    flex: none;
+    margin: 0 0 4px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .modal.wu-siege.wu-siege > .wu-deed {
+    flex: none;
+    margin: 2px 0 6px;
+    padding: 4px 10px;
+    gap: 2px 10px;
+  }
+  .modal.wu-siege.wu-siege .wu-deed-main b {
+    font-size: 13px;
+  }
+  .modal.wu-siege.wu-siege .wu-deed-zone {
+    display: inline;
+    margin-left: 6px;
+    font-size: 11px;
+  }
+  .modal.wu-siege.wu-siege .wu-deed-meta {
+    gap: 2px 6px;
+    font-size: 11px;
+  }
+  .modal.wu-siege.wu-siege .wu-deed-meta .wu-prot-chip {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+
+  /* Thân modal là vùng cuộn duy nhất; chừa đệm dưới để nội dung cuối không dính sát footer */
+  .modal.wu-siege.wu-siege > .wu-siege-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: 0 4px 16px 0;
+    scroll-padding-bottom: 12px;
+  }
+  .modal.wu-siege.wu-siege .wu-siege-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 10px;
+    align-items: start;
+  }
+  .modal.wu-siege.wu-siege .wu-sec {
+    padding: 4px 0;
+  }
+  .modal.wu-siege.wu-siege .wu-sec h4 {
+    margin: 0 0 3px;
+    font-size: 11.5px;
+  }
+  .modal.wu-siege.wu-siege .wu-note {
+    margin: 2px 0;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  /* Footer nằm dưới thân cuộn, không sticky, không phủ nội dung */
+  .modal.wu-siege.wu-siege > .btn-row.wu-siege-actions {
+    flex: none;
+    position: static;
+    z-index: auto;
+    margin: 0 -12px;
+    padding: 6px 12px 8px;
+    background: none;
+    border-top: 1px dashed var(--gold-dk);
+    gap: 8px;
+  }
+  .modal.wu-siege.wu-siege > .btn-row.wu-siege-actions button {
+    min-height: 40px;
+    padding: 4px 14px;
+    font-size: 12.5px;
+  }
+
+  /* Ba lựa chọn chiến thuật xếp thành 3 thẻ ngang trong cột dự báo -> cả 3 nút cùng nằm trong khung nhìn */
+  .modal.wu-siege.wu-siege .wu-col:last-child > .wu-sec {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    align-items: stretch;
+  }
+  .modal.wu-siege.wu-siege .wu-col:last-child > .wu-sec > h4,
+  .modal.wu-siege.wu-siege .wu-col:last-child > .wu-sec > .wu-note {
+    grid-column: 1 / -1;
+  }
+  .modal.wu-siege.wu-siege .wu-fc {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    min-width: 0;
+    margin: 0;
+    padding: 4px;
+    border-left-width: 4px;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-tac-btn {
+    width: 100%;
+    min-height: 40px;
+    padding: 3px 4px;
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  .modal.wu-siege.wu-siege .wu-fc-body {
+    min-width: 0;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-bars {
+    margin: 2px 0;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-bar-row {
+    grid-template-columns: minmax(0, 1fr) 30px;
+    gap: 3px;
+    margin: 1px 0;
+    font-size: 9px;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-bar-label {
+    display: none;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-bar {
+    height: 8px;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-bar-val {
+    font-size: 10px;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-fc-foot {
+    margin-top: 2px;
+    gap: 2px;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-ratio {
+    font-size: 9.5px;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-band {
+    padding: 1px 4px;
+    font-size: 8.5px;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-edge {
+    margin-top: 2px;
+    font-size: 9.5px;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-empty {
+    padding: 2px 0;
+    font-size: 11px;
+  }
+
+  /* ---------- Nút dock Thành trì: vùng chạm >= 40px ---------- */
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-head .wu-dock-btn.wu-dock-btn,
+  .wu-dock.wu-dock.collapsed > .wu-dock-head .wu-dock-btn.wu-dock-btn {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-head,
+  .wu-dock.wu-dock.collapsed > .wu-dock-head {
+    gap: 4px;
+    padding: 4px 4px 4px 10px;
+  }
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-head h4,
+  .wu-dock.wu-dock.collapsed > .wu-dock-head h4 {
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.15;
+    letter-spacing: 0.6px;
+  }
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-body {
+    padding: 4px 8px 10px 10px;
+  }
+}
+
+/* Khi màn hình hẹp (<= 860px) bố cục một cột: đưa cột dự báo lên trước để 3 nút chiến thuật hiện ngay */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 860px) {
+  .modal.wu-siege.wu-siege .wu-siege-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .modal.wu-siege.wu-siege .wu-siege-grid > .wu-col:last-child {
+    order: -1;
+  }
+}
+
+/* Rất thấp (thanh địa chỉ Safari ~300-360px): bỏ dòng giới thiệu để nhường chỗ cho thân cuộn */
+@media (max-height: 360px) and (orientation: landscape) {
+  .modal.wu-siege.wu-siege > .wu-intro {
+    display: none;
+  }
+}
+
+/* ================= Điện thoại dọc ================= */
+@media (orientation: portrait) and (max-width: 680px) {
+  .modal-mask .modal.wu-siege.wu-siege {
+    display: flex;
+    flex-direction: column;
+    width: calc(100vw - 12px - var(--sal) - var(--sar));
+    max-width: calc(100vw - 12px - var(--sal) - var(--sar));
+    max-height: calc(100dvh - 14px - var(--sat) - var(--sab));
+    padding: 10px 12px 0;
+    overflow: visible;
+  }
+  .modal.wu-siege.wu-siege > h3,
+  .modal.wu-siege.wu-siege > .wu-intro,
+  .modal.wu-siege.wu-siege > .wu-deed {
+    flex: none;
+  }
+  .modal.wu-siege.wu-siege > .wu-siege-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: 0 2px 16px 0;
+  }
+  /* Dự báo lên đầu khi một cột: cả 3 nút chiến thuật nằm trong khung nhìn ngay khi mở */
+  .modal.wu-siege.wu-siege .wu-siege-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .modal.wu-siege.wu-siege .wu-siege-grid > .wu-col:last-child {
+    order: -1;
+  }
+  .modal.wu-siege.wu-siege .wu-fc .wu-tac-btn {
+    min-height: 44px;
+  }
+  .modal.wu-siege.wu-siege > .btn-row.wu-siege-actions {
+    flex: none;
+    position: static;
+    z-index: auto;
+    margin: 0 -12px;
+    padding: 8px 12px;
+    background: none;
+    border-top: 1px dashed var(--gold-dk);
+  }
+  .modal.wu-siege.wu-siege > .btn-row.wu-siege-actions button {
+    min-height: 44px;
+  }
+
+  /* Nút dock Thành trì trong portrait cũng >= 40px */
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-head .wu-dock-btn.wu-dock-btn,
+  .wu-dock.wu-dock.collapsed > .wu-dock-head .wu-dock-btn.wu-dock-btn {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+}
+
+/* ================= Extra compact: very small landscape phones (568x320, 667x375, 700x300) =================
+   Scoped to max-width 720px AND max-height 400px landscape so 740x360+, 852x393, 874x402, 932x430, tablets,
+   desktop and portrait keep the rules above untouched. Action buttons stay >= 36 px, other buttons >= 32 px. */
+@media (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  /* ---------- Vây hãm thành trì ---------- */
+  .modal-mask .modal.wu-siege.wu-siege.wu-siege {
+    width: min(720px, calc(100vw - 16px - var(--sal) - var(--sar)));
+    max-width: calc(100vw - 16px - var(--sal) - var(--sar));
+    max-height: calc(100dvh - 12px - var(--sat) - var(--sab));
+    padding: 3px 10px 0;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .orn {
+    width: 20px;
+    height: 20px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .orn-tl {
+    top: 0;
+    left: 0;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .orn-tr {
+    top: 0;
+    right: 0;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .orn-bl {
+    bottom: 0;
+    left: 0;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .orn-br {
+    bottom: 0;
+    right: 0;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > h3 {
+    margin: 0 0 1px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .wu-intro {
+    margin: 0 0 2px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .wu-deed {
+    margin: 1px 0 3px;
+    padding: 3px 8px;
+    gap: 1px 8px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-deed-main b {
+    font-size: 11.5px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-deed-zone {
+    margin-left: 5px;
+    font-size: 10px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-deed-meta {
+    gap: 1px 5px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-deed-meta .wu-prot-chip {
+    padding: 0 5px;
+    font-size: 9px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .wu-siege-body {
+    padding: 0 2px 8px 0;
+    scroll-padding-bottom: 8px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-siege-grid {
+    gap: 5px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-col {
+    gap: 0;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-sec {
+    padding: 2px 0;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-sec h4 {
+    margin: 0 0 1px;
+    font-size: 11px;
+    line-height: 1.15;
+    letter-spacing: 0.5px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-note {
+    margin: 1px 0;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-line {
+    font-size: 11px;
+    line-height: 1.2;
+    margin: 1px 0;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-squads {
+    gap: 2px;
+    margin: 1px 0 2px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-squads li {
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-unit-icon {
+    width: 18px;
+    font-size: 13px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-unit-count {
+    font-size: 11px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-cls {
+    padding: 0 4px;
+    font-size: 9px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-empty {
+    padding: 1px 0;
+    font-size: 11px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-wheel {
+    margin: 1px 0 2px;
+    font-size: 10px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-wheel th,
+  .modal-mask .modal.wu-siege.wu-siege .wu-wheel td {
+    padding: 1px 2px;
+    font-size: 10px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-wheel thead th {
+    font-size: 9px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-wheel tbody th {
+    padding-left: 4px;
+    font-size: 9px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .btn-row.wu-siege-actions {
+    margin: 0 -10px;
+    padding: 3px 10px 5px;
+    gap: 6px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege > .btn-row.wu-siege-actions button {
+    min-height: 36px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+    line-height: 1.1;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc {
+    gap: 2px;
+    padding: 3px;
+    border-left-width: 4px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-tac-btn {
+    min-height: 38px;
+    padding: 2px 3px;
+    font-size: 11px;
+    line-height: 1.08;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-bars {
+    margin: 1px 0;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-bar-row {
+    grid-template-columns: minmax(0, 1fr) 26px;
+    gap: 2px;
+    margin: 1px 0;
+    font-size: 9px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-bar-label {
+    display: none;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-bar {
+    height: 6px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-bar-val {
+    font-size: 9.5px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-fc-foot {
+    gap: 2px;
+    margin-top: 1px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-ratio {
+    font-size: 9.5px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-band {
+    padding: 0 4px;
+    font-size: 9px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-edge {
+    margin-top: 1px;
+    font-size: 9.5px;
+  }
+  .modal-mask .modal.wu-siege.wu-siege .wu-fc .wu-empty {
+    padding: 1px 0;
+    font-size: 11px;
+  }
+
+  /* ---------- Báo cáo trận đánh ---------- */
+  .modal-mask .modal.wu-battle.wu-battle.wu-battle {
+    width: min(620px, calc(100vw - 16px - var(--sal) - var(--sar)));
+    max-width: calc(100vw - 16px - var(--sal) - var(--sar));
+    max-height: calc(100dvh - 12px - var(--sat) - var(--sab));
+    padding: 3px 10px 0;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .modal-mask .modal.wu-battle.wu-battle > .orn {
+    width: 20px;
+    height: 20px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle > .orn-tl {
+    top: 0;
+    left: 0;
+  }
+  .modal-mask .modal.wu-battle.wu-battle > .orn-tr {
+    top: 0;
+    right: 0;
+  }
+  .modal-mask .modal.wu-battle.wu-battle > .orn-bl {
+    bottom: 0;
+    left: 0;
+  }
+  .modal-mask .modal.wu-battle.wu-battle > .orn-br {
+    bottom: 0;
+    right: 0;
+  }
+  .modal-mask .modal.wu-battle.wu-battle > h3 {
+    margin: 0 0 1px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .modal-line {
+    margin: 1px 0;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-battle-meta {
+    margin: 1px 0 3px;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-rounds {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-round {
+    padding: 3px 6px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-round-head {
+    margin-bottom: 1px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-round-head b {
+    font-size: 11px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-bars {
+    margin: 1px 0;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-bar-row {
+    grid-template-columns: 40px minmax(0, 1fr) 34px;
+    gap: 4px;
+    margin: 1px 0;
+    font-size: 10px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-bar-label {
+    font-size: 9px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-bar {
+    height: 8px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-bar-val {
+    font-size: 10px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-round-loss {
+    gap: 4px;
+    margin-top: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-verdict {
+    margin: 3px 0 2px;
+    padding: 3px;
+    font-size: 12px;
+    line-height: 1.15;
+    letter-spacing: 0.4px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-surv-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-surv-grid h4 {
+    margin: 1px 0;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-squads {
+    gap: 2px;
+    margin: 1px 0;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-squads li {
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-unit-icon {
+    width: 18px;
+    font-size: 13px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-unit-count {
+    font-size: 11px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-cls {
+    padding: 0 4px;
+    font-size: 9px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle .wu-empty {
+    padding: 1px 0;
+    font-size: 11px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle > .btn-row {
+    gap: 6px;
+    margin: 2px -10px 0;
+    padding: 3px 10px 4px;
+  }
+  .modal-mask .modal.wu-battle.wu-battle > .btn-row button {
+    min-height: 36px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+    line-height: 1.1;
+  }
+
+  /* ---------- Bảng Thành trì (dock) ---------- */
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-head {
+    gap: 3px;
+    padding: 2px 3px 2px 8px;
+  }
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-head .wu-dock-icon {
+    font-size: 13px;
+  }
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-head h4 {
+    font-size: 11px;
+    line-height: 1.12;
+    letter-spacing: 0.4px;
+  }
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-head .wu-dock-btn.wu-dock-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .wu-dock.wu-dock:has(.wu-fort) > .wu-dock-body {
+    padding: 3px 6px 8px 8px;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-deed-mini {
+    margin-bottom: 2px;
+    padding: 3px 7px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-deed-mini b {
+    font-size: 11.5px;
+    line-height: 1.15;
+    letter-spacing: 0.4px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-deed-mini span {
+    font-size: 10px;
+    line-height: 1.15;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-sec {
+    padding: 3px 0 2px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-sec:first-child {
+    padding-top: 2px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-sec h4 {
+    margin: 0 0 1px;
+    font-size: 11px;
+    line-height: 1.15;
+    letter-spacing: 0.5px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-note {
+    margin: 1px 0;
+    font-size: 11px;
+    line-height: 1.22;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-lv {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .wu-dock.wu-dock .wu-fort .btn-row {
+    gap: 4px;
+    margin: 2px 0 0;
+  }
+  .wu-dock.wu-dock .wu-fort button {
+    min-height: 32px;
+    padding: 2px 7px;
+    font-size: 11px;
+    line-height: 1.1;
+    letter-spacing: 0.2px;
+  }
+  .wu-dock.wu-dock .wu-fort button.primary {
+    min-height: 36px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-squads {
+    gap: 2px;
+    margin: 1px 0 2px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-squads li {
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-unit-icon {
+    width: 18px;
+    font-size: 13px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-unit-count {
+    font-size: 11px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-cls {
+    padding: 0 4px;
+    font-size: 9px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-pips {
+    gap: 2px;
+    margin: 1px 0 3px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-pips i {
+    width: 7px;
+    height: 7px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-stances {
+    gap: 3px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-stance {
+    gap: 1px;
+    min-height: 32px;
+    padding: 3px 6px;
+    font-size: 11px;
+    line-height: 1.18;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-stance b {
+    font-size: 11px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-stance small {
+    font-size: 10px;
+    line-height: 1.18;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-prot {
+    margin-top: 2px;
+    padding: 2px 5px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-seg {
+    gap: 3px;
+    margin: 2px 0;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-seg button {
+    min-height: 32px;
+    padding: 2px 4px;
+    font-size: 10.5px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-unit-row {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 4px;
+    padding: 3px 1px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-unit-row .wu-unit-icon {
+    width: 20px;
+    font-size: 15px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-unit-title {
+    gap: 3px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-unit-info small {
+    font-size: 10px;
+    line-height: 1.18;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-elite {
+    font-size: 9px;
+    padding: 0 3px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-recruit-btns {
+    gap: 2px;
+  }
+  .wu-dock.wu-dock .wu-fort .wu-recruit-btns button {
+    min-width: 36px;
+    min-height: 32px;
+    padding: 1px 5px;
+    font-size: 10.5px;
+  }
+}

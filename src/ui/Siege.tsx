@@ -11,6 +11,7 @@ import { S } from "./strings";
 import { Corners } from "./Ornaments";
 import { CounterWheel, PowerBars, SquadList } from "./WarCommon";
 import { useViewer } from "./viewer";
+import "./phone-war.css";
 import { TACTICS, bandView, bestTactic, fmtRatio, forecastFor, stanceList, tacticEdges, type BandView, type SiegePending } from "./warLogic";
 
 export function SiegeModal() {
@@ -70,6 +71,7 @@ function SiegeBody({ game, pd }: { game: GameState; pd: SiegePending }) {
           </div>
         </header>
 
+        <div className="wu-siege-body">
         <div className="wu-siege-grid">
           <div className="wu-col">
             <section className="wu-sec">
@@ -152,6 +154,7 @@ function SiegeBody({ game, pd }: { game: GameState; pd: SiegePending }) {
               )}
             </section>
           </div>
+        </div>
         </div>
 
         <div className="btn-row wu-siege-actions">

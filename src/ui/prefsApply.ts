@@ -13,6 +13,7 @@ function masterVolumeFn(): ((v: number) => void) | null {
 let current: { prefs: Prefs; muted: boolean } | null = null;
 let gestureSeen = false;
 let gestureListening = false;
+let lastQuality: Prefs["quality"] | undefined;
 
 function applyNow(): void {
   if (!current) return;
@@ -29,7 +30,12 @@ function applyNow(): void {
     // audio unavailable: the game plays silently
   }
   try {
-    setQuality(prefs.quality);
+    // Only touch the quality governor when the chosen quality itself changed: changing volume or music must not
+    // re-apply the quality setting (setQuality would emit even if nothing visible changed).
+    if (prefs.quality !== lastQuality) {
+      lastQuality = prefs.quality;
+      setQuality(prefs.quality);
+    }
   } catch {
     // a broken quality hook must not block the settings panel
   }

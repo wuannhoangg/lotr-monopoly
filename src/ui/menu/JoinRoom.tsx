@@ -5,6 +5,7 @@ import { Corners, RingIcon, RuneDivider } from "../Ornaments";
 import { S } from "../strings";
 import { useMenu } from "./menuState";
 import { useLobby, forbiddenRoomCodeChars, isValidRoomCode, normalizeRoomCode } from "../../net/lobbyStore";
+import { NET_TEXT } from "../../net/text";
 import { ROOM_CODE_LENGTH, isRoomChar } from "./roomCode";
 import { pressTick } from "./menuSfx";
 
@@ -228,7 +229,7 @@ export function JoinRoom() {
       {busy && (
         <div className="loading-row" role="status">
           <span className="spinner" aria-hidden="true" />
-          <span>Đang vào phòng… (tối đa 12 giây)</span>
+          <span>{NET_TEXT.joinProgress}</span>
           <button type="button" onClick={() => useLobby.getState().cancelJoin()}>
             Hủy
           </button>

@@ -83,14 +83,19 @@ const SWAY_DEER = [0];
 const PINE_ALL = L.PINES.map((p, i) => at(p.x, SLAB_TOP, p.z, i * 1.9, p.s, p.s, p.s));
 const DEAD_M = L.DEAD_TREES.map((p, i) => at(p.x, SLAB_TOP, p.z, i * 2.3, p.s, p.s, p.s));
 
-/** Models the yard uses: fetched before the first frame. */
-preloadYardModels([
+/** Models the yard uses (all 27 are rendered below; the lite tier still preloads the optional ones, they are tiny). */
+const YARD_PRELOAD = [
   "yard_hobbit_hole", "yard_windmill", "yard_haystack", "yard_hay_bales", "yard_wagon", "yard_pig", "yard_pumpkins",
   "yard_horse", "yard_cow", "yard_deer_chital", "yard_tree_golem", "yard_elephant_giant",
   "yard_campfire_low", "yard_campfire", "yard_viking_ship", "yard_watchtower", "yard_sheep", "yard_scarecrow",
   "yard_signpost", "yard_palisade", "yard_palisade_corner", "yard_tent", "yard_crate", "yard_war_banner", "yard_flag",
   "yard_white_tree_gondor", "yard_white_tree_small",
-] satisfies YardKey[]);
+] satisfies YardKey[];
+
+/** Start the yard downloads (called by Scene when a game starts; the menu downloads no models). */
+export function preloadYardDecor(): void {
+  preloadYardModels(YARD_PRELOAD);
+}
 
 /** Lake shore rocks (kept off the water line) and the Mordor rocks: one instanced prop. */
 const ROCK_M: THREE.Matrix4[] = [];

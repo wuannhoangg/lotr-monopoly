@@ -11,6 +11,7 @@ import type { AiDifficulty, PersonalityId } from "../game/types";
 import { PIECE_INFO, S } from "./strings";
 import { Corners, RingIcon, RuneDivider } from "./Ornaments";
 import { SettingsModal } from "./Settings";
+import "./phone-setup.css";
 
 interface Entry {
   name: string;

@@ -224,15 +224,16 @@ export function Prop({ role, h, fit, yaw, tint, castShadow = false, position, ro
   );
 }
 
-/** Every model role the world layer uses. Board preloads these before the first frame. */
+/**
+ * Model roles actually placed on the board / outside the yard (heroes + pieces, corner landmarks are in frame.tsx,
+ * yard models in yardDecor.tsx, war-cinematic models in fx/wfStage.tsx). Scene preloads this list when a game starts,
+ * never on the main menu. Roles that no scene renders are intentionally left out so their glbs are not downloaded.
+ */
 export const WORLD_ROLES: ModelRole[] = [
-  "hero_hobbit", "hero_elf", "hero_dwarf", "unit_knight", "unit_knight_plate", "unit_king", "unit_goblin",
-  "unit_horse_white", "unit_warg", "unit_ogre", "monster_dragon", "monster_eagle", "monster_hawk",
-  "prop_tower_guard", "prop_tower_wood", "prop_tower_stone", "prop_tower_round", "prop_wall_gate", "prop_gate",
-  "prop_house_inn", "prop_house_small", "prop_house_stable", "prop_house_cottage", "prop_house_tall", "prop_hut_thatch",
-  "prop_volcano_big", "prop_tree_b", "prop_tree_c", "prop_tree_dead", "prop_pine", "prop_oak", "prop_mountain",
-  "prop_rock", "prop_tent", "prop_forge", "prop_banner", "prop_torch", "prop_chest", "prop_coins", "prop_crown",
-  "prop_ring", "prop_windmill", "prop_fortress", "prop_shield", "prop_sword",
+  "hero_hobbit", "hero_elf", "hero_dwarf", "hero_wizard", "hero_orc",
+  "monster_fellbeast", "monster_nazgul",
+  "prop_tower_guard", "prop_tower_stone", "prop_volcano_big", "prop_tree_a", "prop_tree_b", "prop_tree_dead",
+  "prop_pine", "prop_rock", "prop_banner", "prop_torch", "prop_bridge", "prop_fortress", "prop_hut_thatch", "prop_sword",
 ];
 
 /**

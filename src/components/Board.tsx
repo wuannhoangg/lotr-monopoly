@@ -15,10 +15,6 @@ import { BoardFrame } from "../world/frame";
 import { Buildings } from "../world/buildings";
 import { TileAtlas, cellUV } from "../world/tileCards";
 import { CARD_Y, GLOW, labelFade } from "../world/tileGeo";
-import { preloadModels } from "../assets/Model";
-import { WORLD_ROLES } from "../world/models/prop";
-
-preloadModels(WORLD_ROLES);
 
 /** One quad per cell (two triangles, index order = cell order): the card plus the glow margin, UVs into its atlas
  *  rectangle. Each cell has its own size (row, corner or column card). */

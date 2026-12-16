@@ -64,8 +64,10 @@ export type HostMsg =
   | { v: 1; t: "state"; rev: number; state: GameState }
   | { v: 1; t: "actionAck"; rid: string; ok: boolean; error?: ActionError }
   | { v: 1; t: "notice"; text: string }
-  | { v: 1; t: "ping"; ts: number }
-  | { v: 1; t: "kick"; reason: string }
+  /** ts: host clock when sent; rtt: last measured round-trip for this guest (ms), attached to the next ping */
+  | { v: 1; t: "ping"; ts: number; rtt?: number }
+  /** code "replaced": another tab took the same seat with the shared token (the old tab must not clear the saved token) */
+  | { v: 1; t: "kick"; reason: string; code?: "replaced" }
   | { v: 1; t: "roomClosed"; reason: string }
   // --- chat ---
   /** One chat line, or a system line (msg.kind "system", seat null). Private notices go to one peer only. */
@@ -296,9 +298,16 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
     case "notice":
       return typeof d.text === "string" ? { v: 1, t: "notice", text: d.text.slice(0, 200) } : null;
     case "ping":
-      return isInt(d.ts, 0, Number.MAX_SAFE_INTEGER) ? { v: 1, t: "ping", ts: d.ts } : null;
+      if (!isInt(d.ts, 0, Number.MAX_SAFE_INTEGER)) return null;
+      if (d.rtt !== undefined && !isInt(d.rtt, 0, 3_600_000)) return null;
+      return { v: 1, t: "ping", ts: d.ts, rtt: d.rtt as number | undefined };
     case "kick":
-      return { v: 1, t: "kick", reason: typeof d.reason === "string" ? d.reason : "" };
+      return {
+        v: 1,
+        t: "kick",
+        reason: typeof d.reason === "string" ? d.reason : "",
+        code: d.code === "replaced" ? "replaced" : undefined,
+      };
     case "roomClosed":
       return { v: 1, t: "roomClosed", reason: typeof d.reason === "string" ? d.reason : "" };
     // --- chat ---

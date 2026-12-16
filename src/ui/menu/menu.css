@@ -1045,3 +1045,490 @@ button.danger:hover:not(:disabled) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+/* =====================================================================================
+   MẠNG TRÊN ĐIỆN THOẠI: màn "Tham gia phòng" khi bàn phím ảo mở + sảnh chờ gọn, dễ bấm.
+   Mọi rule nằm trong media query ngang thấp (<= 500 px) hoặc dọc (<= 680 px) nên desktop giữ nguyên.
+   ===================================================================================== */
+
+/* ---------- Vùng chạm >= 36 px cho sảnh chờ, khung chat/voice trong sảnh và các nút màn nhập mã ---------- */
+@media (max-height: 500px) and (orientation: landscape), (orientation: portrait) and (max-width: 680px) {
+  .lobby button.small,
+  .join-card .screen-actions button {
+    min-height: 36px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .lobby .seg button {
+    min-height: 36px;
+    padding: 3px 2px;
+    font-size: 11.5px;
+  }
+  .lobby .seat-ai-controls select {
+    min-height: 36px;
+    padding: 2px 5px;
+    font-size: 12.5px;
+  }
+  .lobby .race-card {
+    min-height: 38px;
+  }
+  .lobby .field input {
+    min-height: 36px;
+  }
+  .lobby .ready-btn {
+    min-height: 40px;
+  }
+  .lobby .chat-quick button,
+  .lobby .chat-send,
+  .lobby .chat-form input {
+    min-height: 36px;
+  }
+  .lobby .chat-form input {
+    height: 36px;
+  }
+  .lobby .chat-quick button,
+  .lobby .chat-send {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+  .lobby .vp-btn,
+  .lobby .vp-mute,
+  .lobby .voice-x {
+    min-height: 36px;
+  }
+  .lobby .vp-mute,
+  .lobby .voice-x {
+    min-width: 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .lobby .vp-row {
+    grid-template-columns: 10px minmax(0, 1fr) 60px 36px;
+  }
+  .lobby .vp-row input[type="range"] {
+    min-height: 32px;
+  }
+
+  /* --- sảnh chờ gọn: ghế 2 cột, chữ nhỏ vừa đủ đọc, không cắt chữ --- */
+  .lobby {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    padding: 5px 8px 6px;
+    gap: 4px;
+  }
+  .lobby-top {
+    gap: 4px 8px;
+  }
+  .lobby-code-label {
+    font-size: 9.5px;
+    letter-spacing: 2px;
+  }
+  .lobby-code {
+    font-size: clamp(22px, 8dvh, 34px);
+    line-height: 1.05;
+    letter-spacing: clamp(2px, 0.6vw, 4px);
+  }
+  .lobby-copy {
+    gap: 4px;
+  }
+  .lobby-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    align-items: start;
+  }
+  .seat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .seat {
+    padding: 4px 6px 5px;
+    gap: 3px;
+    border-radius: 6px;
+  }
+  .seat-head {
+    gap: 4px;
+  }
+  .seat-no,
+  .seat-kind {
+    font-size: 9px;
+    letter-spacing: 0.5px;
+  }
+  .seat-kind {
+    padding: 1px 5px;
+  }
+  .seat-head-right {
+    gap: 3px;
+  }
+  .seat-body {
+    gap: 6px;
+  }
+  .seat-race {
+    font-size: 22px;
+  }
+  .seat-name {
+    font-size: 13px;
+  }
+  .seat-sub {
+    font-size: 10.5px;
+  }
+  .seat-empty {
+    min-height: 0;
+    padding: 2px 0;
+    gap: 3px;
+    font-size: 11px;
+  }
+  .seat-empty-glyph {
+    display: none;
+  }
+  .seat-chips {
+    gap: 3px;
+  }
+  .seat-chips .chip {
+    font-size: 9.5px;
+    padding: 1px 6px;
+  }
+  .seat-ai-controls {
+    gap: 3px;
+    margin-top: 0;
+  }
+  .me-card {
+    padding: 6px;
+    gap: 3px;
+  }
+  .block-title {
+    margin: 0;
+    padding-bottom: 2px;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+  }
+  .lobby .field {
+    margin: 4px 0 0;
+    gap: 2px;
+  }
+  .lobby .field-label {
+    font-size: 9.5px;
+    letter-spacing: 1px;
+  }
+  .lobby .field input {
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+  .lobby .me-card .race-grid {
+    gap: 2px;
+  }
+  .lobby .race-grid.compact .race-card {
+    min-height: 38px;
+    padding: 3px 1px;
+    gap: 1px;
+  }
+  .lobby .race-grid.compact .race-card .race-icon {
+    font-size: 16px;
+  }
+  .lobby .race-grid.compact .race-card .race-name {
+    font-size: 8.5px;
+  }
+  .ready-btn {
+    margin-top: 4px;
+    padding: 6px;
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .lobby-foot {
+    padding-top: 4px;
+    gap: 4px 8px;
+  }
+  .lobby-status {
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  .lobby-foot .primary.big {
+    min-height: 40px;
+    padding: 7px 18px;
+    font-size: 14px;
+    letter-spacing: 1.5px;
+  }
+  .start-wrap {
+    gap: 6px;
+  }
+  .start-reason {
+    font-size: 11.5px;
+    max-width: 230px;
+  }
+
+  /* Thông báo tạm và hộp xác nhận rời phòng luôn nằm trong màn hình dù sảnh dài hơn viewport */
+  .lobby-toast {
+    position: fixed;
+    top: calc(8px + var(--sat));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    max-width: calc(100vw - 24px);
+    padding: 6px 10px;
+    font-size: 12px;
+    text-align: center;
+    white-space: normal;
+  }
+  .lobby .confirm-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding: 10px;
+    border-radius: 0;
+    background: rgba(5, 3, 1, 0.72);
+  }
+  .lobby .confirm-card {
+    box-sizing: border-box;
+    width: min(420px, 100%);
+    padding: 12px 14px;
+  }
+  .lobby .confirm-card p {
+    font-size: 14px;
+  }
+  .lobby .confirm-card .screen-actions {
+    margin-top: 8px;
+    gap: 6px;
+  }
+  .lobby .confirm-card button {
+    min-height: 40px;
+  }
+}
+
+/* ---------- Sảnh chờ — điện thoại ngang thấp: bàn mã + ghế + "Bạn" vừa một màn hình, chat/voice bên dưới ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  .menu-root.view-lobby .screen-center.lobby-center {
+    padding: calc(4px + var(--sat)) calc(8px + var(--sar)) calc(4px + var(--sab)) calc(8px + var(--sal));
+    align-items: flex-start;
+  }
+  .lobby-top {
+    flex-wrap: nowrap;
+  }
+  .lobby-copy {
+    flex-wrap: nowrap;
+  }
+  .lobby-body {
+    grid-template-columns: minmax(0, 1fr) clamp(204px, 27vw, 230px);
+    gap: 6px;
+  }
+  .lobby .screen-lead.small-print {
+    display: none;
+  }
+  .lobby-foot {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .lobby-foot .start-wrap {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+}
+
+/* Điện thoại ngang rất thấp (568x320): nén thêm để nút "Bắt đầu" vẫn nằm trong màn hình đầu tiên */
+@media (max-width: 680px) and (max-height: 340px) and (orientation: landscape) {
+  .lobby {
+    padding: 4px 8px;
+    gap: 3px;
+  }
+  .lobby .lobby-code {
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+  .lobby .seat {
+    padding: 3px 5px 4px;
+    gap: 2px;
+  }
+  .lobby .seat-sub {
+    display: none;
+  }
+  .lobby .seat-empty {
+    padding: 0;
+    gap: 2px;
+  }
+  .lobby .seat-empty > span:not(.seat-empty-glyph) {
+    display: none;
+  }
+  .lobby-foot {
+    padding-top: 2px;
+  }
+  .lobby-foot .primary.big {
+    min-height: 36px;
+    padding: 5px 16px;
+    font-size: 13px;
+  }
+}
+
+/* Điện thoại ngang rất hẹp (400x300): một cột để không tràn ngang, sảnh cuộn dọc như bình thường */
+@media (max-width: 520px) and (max-height: 500px) and (orientation: landscape) {
+  .lobby-top,
+  .lobby-copy {
+    flex-wrap: wrap;
+  }
+  .lobby-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  .net-lobby {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .net-lobby .chat-box-lobby,
+  .net-lobby .voice-box-lobby {
+    height: 204px;
+  }
+}
+
+/* ---------- Sảnh chờ — điện thoại dọc: ghế 2 cột, chữ và nút đủ lớn, "Bắt đầu" gần ngay dưới ---------- */
+@media (orientation: portrait) and (max-width: 680px) {
+  .menu-root.view-lobby .screen-center.lobby-center {
+    padding: calc(6px + var(--sat)) 8px calc(10px + var(--sab));
+    align-items: flex-start;
+  }
+  .lobby-top {
+    gap: 6px;
+  }
+  .lobby-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lobby-foot {
+    gap: 6px;
+  }
+  .start-wrap {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .lobby .net-lobby {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .lobby .net-lobby .chat-box-lobby {
+    height: 236px;
+  }
+  .lobby .net-lobby .voice-box-lobby {
+    height: 236px;
+  }
+}
+
+/* ---------- Màn "Tham gia phòng" trên điện thoại dọc (không bị đẩy xuống khi bàn phím mở) ---------- */
+@media (orientation: portrait) and (max-width: 680px) {
+  .join-card .screen-actions {
+    gap: 6px;
+  }
+  .join-card .screen-actions button {
+    padding: 5px 10px;
+  }
+}
+
+/* ---------- Màn "Tham gia phòng" khi viewport bị thu nhỏ (bàn phím ảo mở): 100dvh, gọn, không cần cuộn ----------
+   Áp dụng cho landscape thấp (852x190, 852x260, 852x393...) và portrait thấp (390x430, 375x360). Thẻ dùng flex cột
+   cao tối đa 100dvh; mã phòng đứng trên tên, tiêu đề nhỏ, ẩn mô tả phụ; nút "Vào sảnh" luôn trong tầm thấy. */
+@media (max-height: 500px) and (orientation: landscape), (orientation: portrait) and (max-width: 680px) and (max-height: 600px) {
+  .menu-root.view-join {
+    overflow: hidden;
+  }
+  .menu-root.view-join .menu-screen {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+  }
+  .menu-root.view-join .screen-center {
+    box-sizing: border-box;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: calc(4px + var(--sat)) calc(10px + var(--sar)) calc(4px + var(--sab)) calc(10px + var(--sal));
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .menu-root.view-join .join-card {
+    display: flex;
+    flex-direction: column;
+    width: min(560px, 100%);
+    max-height: 100%;
+    box-sizing: border-box;
+    padding: clamp(4px, 1.8dvh, 12px) 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .menu-root.view-join .join-card > .screen-head {
+    order: 0;
+    flex: none;
+    margin: 0;
+  }
+  .menu-root.view-join .join-card > div.field {
+    order: 1; /* mã phòng ở trên, sát tiêu đề */
+  }
+  .menu-root.view-join .join-card > label.field {
+    order: 2;
+  }
+  .menu-root.view-join .join-card > .loading-row {
+    order: 3;
+  }
+  .menu-root.view-join .join-card > .screen-actions {
+    order: 4;
+    flex: none;
+  }
+  .join-card .screen-head .rune-divider,
+  .join-card .screen-lead {
+    display: none;
+  }
+  .join-card .screen-head h2 {
+    gap: clamp(4px, 1.4dvh, 8px);
+    font-size: clamp(14px, 4.8dvh, 20px);
+    line-height: 1.1;
+    letter-spacing: 1.5px;
+  }
+  .join-card .screen-head h2 svg {
+    width: clamp(14px, 4.4dvh, 20px);
+    height: clamp(14px, 4.4dvh, 20px);
+  }
+  .join-card .field {
+    margin-top: clamp(2px, 1.2dvh, 8px);
+    gap: clamp(1px, 0.6dvh, 4px);
+  }
+  .join-card .field-label {
+    font-size: clamp(9px, 2.4dvh, 11px);
+    line-height: 1.1;
+    letter-spacing: 1.5px;
+  }
+  .join-card .field input {
+    min-height: 0;
+    padding: clamp(2px, 0.9dvh, 7px) 9px;
+    font-size: clamp(14px, 3.6dvh, 16px);
+    line-height: 1.2;
+  }
+  .join-card .code-boxes {
+    gap: clamp(4px, 4vw, 9px);
+  }
+  .join-card .code-box {
+    width: clamp(36px, 9dvh, 50px);
+    height: clamp(36px, 14dvh, 58px);
+    font-size: clamp(19px, 6dvh, 26px);
+  }
+  .join-card .code-msg {
+    min-height: 0;
+    margin: clamp(1px, 0.6dvh, 5px) 0 0;
+    font-size: clamp(10px, 2.4dvh, 13px);
+    line-height: 1.2;
+  }
+  .join-card .code-msg:empty {
+    display: none;
+  }
+  .join-card .screen-actions {
+    margin-top: clamp(3px, 1.4dvh, 10px);
+    gap: clamp(4px, 1.2dvh, 8px);
+    justify-content: center;
+  }
+  .join-card .screen-actions button {
+    min-height: 36px;
+    padding: 4px 11px;
+    font-size: clamp(11px, 2.8dvh, 13px);
+    letter-spacing: 0.3px;
+  }
+}
