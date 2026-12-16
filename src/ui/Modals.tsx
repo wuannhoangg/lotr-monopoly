@@ -1,5 +1,5 @@
 // Bảng hộp thoại (giấy da trung cổ): mua đất / đấu giá / thẻ bài / hành trang / xây dựng / giao dịch / kết thúc
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
 import {
   canBuild,
@@ -117,37 +117,121 @@ export function AuctionModal() {
 
 // ---------------------------------------------------------------- Thẻ bài (toast)
 
+/** A card cached locally so it stays visible for a few seconds after the engine moves on. */
+type ToastCard = { deck: "chance" | "community"; text: string; who: string | null; playerId: number };
+
+/** How long the toast stays up before hiding itself. */
+const CARD_TOAST_MS = 4500;
+/** Safety valve: show a waiting card even if the FX queue never settles (a broken effect must not hide it). */
+const CARD_PENDING_MAX_MS = 10000;
+/** Quiet settle window (ms) after fxBusy turns false so a 1-frame effect race cannot show the card before dice/walk. */
+const CARD_SETTLE_MS = 220;
+
 export function CardToast() {
   const game = useStore((s) => s.game);
+  const fxBusy = useStore((s) => s.fxBusy);
   const v = useViewer();
-  const lastCard = game?.lastCard ?? null;
-  const seq = game?.logSeq ?? 0;
-  // the card is drawn during the turn of the player on turn: say whose card it is (network games)
-  const drawer = game ? game.players[game.current] : null;
-  // Cache the latest card locally so it stays visible for 4 s (engine clears lastCard on endTurn)
-  const [shown, setShown] = useState<{ deck: "chance" | "community"; text: string; who: string | null } | null>(
-    null,
-  );
+  const eventSeq = game?.eventSeq ?? 0;
+  // Card waiting for the move animation to finish (same event batch has a dice move)
+  const [pendingCard, setPendingCard] = useState<(ToastCard & { seq: number }) | null>(null);
+  const [shown, setShown] = useState<ToastCard | null>(null);
+  // eventSeq already handled: another action in the same turn (buy, build, cast...) must not reopen the card
+  const lastShownSeqRef = useRef<number>(-1);
+  const hideTimerRef = useRef<number | null>(null);
+
+  const clearHideTimer = () => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  };
+
+  const show = (card: ToastCard) => {
+    clearHideTimer();
+    setShown(card);
+    hideTimerRef.current = window.setTimeout(() => {
+      hideTimerRef.current = null;
+      setShown(null);
+    }, CARD_TOAST_MS);
+  };
+
+  const dismiss = () => {
+    clearHideTimer();
+    setShown(null);
+  };
+
+  // A card is shown only for the event batch that actually drew it: game.lastCard lingers for the whole turn,
+  // so watching logSeq re-opened the toast on every action (buying one unit, building, casting a spell...).
   useEffect(() => {
-    if (!lastCard) return;
-    setShown({ deck: lastCard.deck, text: lastCard.text, who: drawer?.name ?? null });
-    const t = setTimeout(() => setShown(null), 4500);
-    return () => clearTimeout(t);
+    if (!game) {
+      lastShownSeqRef.current = -1;
+      clearHideTimer();
+      setPendingCard(null);
+      setShown(null);
+      return;
+    }
+    if (eventSeq === lastShownSeqRef.current) return;
+    const cardEv = [...game.events].reverse().find((e) => e.type === "card");
+    if (cardEv?.type !== "card") return;
+    lastShownSeqRef.current = eventSeq;
+    const card: ToastCard = {
+      deck: cardEv.deck,
+      text: cardEv.text,
+      who: game.players[cardEv.player]?.name ?? null,
+      playerId: cardEv.player,
+    };
+    // A dice move in the same batch: wait for the piece to finish walking, then show the card
+    if (game.events.some((e) => e.type === "move" && e.dice !== null)) {
+      setPendingCard({ ...card, seq: eventSeq });
+      return;
+    }
+    show(card);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seq]);
+  }, [eventSeq, !!game]);
+
+  // Promote a card that was waiting for the move cinematic once the FX queue stays idle briefly
+  useEffect(() => {
+    if (!pendingCard || fxBusy) return;
+    const t = window.setTimeout(() => {
+      setPendingCard(null); // promoted once: it can never trigger twice
+      show(pendingCard);
+    }, CARD_SETTLE_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingCard, fxBusy]);
+
+  // Never lose a drawn card because a cinematic never settled
+  useEffect(() => {
+    if (!pendingCard) return;
+    const t = window.setTimeout(() => {
+      setPendingCard(null);
+      show(pendingCard);
+    }, CARD_PENDING_MAX_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingCard]);
+
+  // Clear a running auto-hide timer on unmount
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+    };
+  }, []);
+
   if (!shown) return null;
   const isChance = shown.deck === "chance";
   const deck = isChance ? DECK_INFO.chance : DECK_INFO.community;
+  // use the drawer from the card event, not the player on turn (the turn may already have advanced)
   const whoLine =
     v.isNet && shown.who
-      ? drawer && drawer.id === v.id
+      ? shown.playerId === v.id
         ? S.viewer.cardOf(S.viewer.you)
         : S.viewer.cardOf(shown.who)
       : null;
   return (
     <div
       className={"drawn-card toast-card " + (isChance ? "chance" : "community")}
-      onClick={() => setShown(null)}
+      onClick={dismiss}
       title="Bấm để đóng"
     >
       <Corners size={22} />
@@ -494,7 +578,8 @@ export function TradeResponseModal() {
 
 // ---------------------------------------------------------------- Văn tự lãnh địa (deed)
 
-function PropertyCard({ game, index }: { game: GameState; index: number }) {
+/** Deed card of one tile: shared by the buy/auction modals and the land wiki. */
+export function PropertyCard({ game, index }: { game: GameState; index: number }) {
   const t = tileAt(index);
   const ts = game.tiles[index];
   const zone = t.group ? ZONE_META[GROUP_META[t.group].zone] : null;

@@ -33,6 +33,7 @@ import { NetDock } from "./ui/NetDock";
 import { NetStatus } from "./ui/NetStatus";
 import { isTypingTarget } from "./ui/keyGuard";
 import { PhoneMode } from "./ui/PhoneMode";
+import { LandWikiModal, TileInspectModal } from "./ui/LandWikiModal";
 
 export default function App() {
   const game = useStore((s) => s.game);
@@ -76,6 +77,8 @@ export default function App() {
         setTrading(false);
         setBackpack(false);
         setCardView(false);
+        useStore.getState().setInspectedTile(null);
+        useStore.getState().setWikiOpen(false);
       }
       else if (e.key === "f" || e.key === "F") toggleDock("fort");
       else if (e.key === "h" || e.key === "H") toggleDock("hero");
@@ -161,6 +164,8 @@ export default function App() {
         />
       )}
       {tutorialOpen && <TutorialOverlay onClose={closeTutorial} />}
+      <TileInspectModal />
+      <LandWikiModal />
       <NetDock variant="game" />
       <NetStatus />
       <GameOverModal />

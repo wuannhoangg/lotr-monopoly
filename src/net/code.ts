@@ -42,7 +42,7 @@ export function formatRoomCode(code: string): string {
   return code.length > 3 ? `${code.slice(0, 3)}-${code.slice(3)}` : code;
 }
 
-/** Hash used by invite links: "#join=K7QX2". Works on GitHub Pages (no router). */
+/** Hash used by invite links: "#join=K7QX2". Works on GitHub Pages (no router). Kept for old links/tests. */
 export function joinHash(code: string): string {
   return `#join=${code}`;
 }
@@ -52,5 +52,21 @@ export function parseJoinHash(hash: string): string | null {
   const m = /^#join=([^&]+)/.exec(hash);
   if (!m) return null;
   const code = normalizeRoomCode(decodeURIComponent(m[1]));
+  return isValidRoomCode(code) ? code : null;
+}
+
+/**
+ * Query used by invite links: "?join=K7QX2". A query parameter survives the Messenger/Facebook in-app browser
+ * handoff to Safari (the hash is often dropped) and works on GitHub Pages without a 404.
+ */
+export function joinQuery(code: string): string {
+  return `?join=${code}`;
+}
+
+/** Reads a room code from a query string such as "?join=K7QX2"; returns null when absent or invalid. */
+export function parseJoinSearch(search: string): string | null {
+  const raw = new URLSearchParams(search).get("join");
+  if (raw === null) return null;
+  const code = normalizeRoomCode(raw);
   return isValidRoomCode(code) ? code : null;
 }

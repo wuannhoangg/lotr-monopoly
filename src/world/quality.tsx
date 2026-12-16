@@ -34,8 +34,8 @@ export interface QualityPreset {
 }
 
 export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
-  high: { dpr: [1, 1.5], shadows: true, shadowMap: 1024, bloom: true, bloomScale: 0.5, msaa: 2 },
-  med: { dpr: [1, 1.25], shadows: true, shadowMap: 1024, bloom: true, bloomScale: 0.5, msaa: 0 },
+  high: { dpr: [1, 2], shadows: true, shadowMap: 1024, bloom: true, bloomScale: 0.5, msaa: 2 },
+  med: { dpr: [1, 1.5], shadows: true, shadowMap: 1024, bloom: true, bloomScale: 0.5, msaa: 0 },
   low: { dpr: [0.75, 1], shadows: false, shadowMap: 512, bloom: false, bloomScale: 0.5, msaa: 0 },
 };
 

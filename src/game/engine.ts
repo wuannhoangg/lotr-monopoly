@@ -838,6 +838,8 @@ function actionGate(s: GameState): string | null {
  * no corruption; the loop keeps going until a player who may act is found).
  */
 function advanceTurn(s: GameState, rng: Rng): void {
+  // a card belongs to the turn that drew it: never leak it into the next turn (CardToast reads events, CardModal lastCard)
+  s.lastCard = null;
   const n = s.players.length;
   let from = s.current;
   for (let guard = 0; guard < n * 10; guard++) {
@@ -1050,6 +1052,8 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
         advanceTurn(s, rng);
         break;
       }
+      // the previous turn's card must not stay on screen once the next roll starts
+      s.lastCard = null;
       const d1 = 1 + Math.floor(rng() * 6);
       const d2 = 1 + Math.floor(rng() * 6);
       s.dice = [d1, d2];

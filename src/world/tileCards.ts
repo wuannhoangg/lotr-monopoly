@@ -10,8 +10,13 @@ import { cellSize } from "../components/positions";
 import { GLOW } from "./tileGeo";
 import { TILE_IMAGES, tileImageUrl } from "./tileImages";
 
-export const ATLAS_PX = 2048;
-export const PX_PER_UNIT = 72; // atlas pixels per world unit (text is sized in world units, so it scales with the view)
+// Desktop: 4096 px atlas at 144 px/unit. Phones (coarse pointer): 3072 px at 108 px/unit (1.5x the old 72), which is
+// still sharper than the screen shows at render DPR 2 but keeps the canvas (36 MB vs 64 MB) and every repaint upload
+// light enough for an iPhone. Both sizes pack identically (same 2048:72 ratio), so cellUV stays valid.
+const COARSE =
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+export const ATLAS_PX = COARSE ? 3072 : 4096;
+export const PX_PER_UNIT = COARSE ? 108 : 144; // atlas pixels per world unit (text is sized in world units, so it scales with the view)
 const G = GLOW * PX_PER_UNIT;
 
 const INK = "#1d140b";
@@ -105,8 +110,8 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.closePath();
 }
 
-const NAME_FONT = (px: number) => `600 ${px}px "Crimson Text", "Times New Roman", serif`;
-const PRICE_FONT = (px: number) => `700 ${px}px Cinzel, "Times New Roman", serif`;
+const NAME_FONT = (px: number) => `700 ${px}px "Crimson Text", Georgia, "Times New Roman", serif`;
+const PRICE_FONT = (px: number) => `700 ${px}px Cinzel, Georgia, serif`;
 
 /** Largest name size in [minPx, maxPx] that fits on one line, or on two balanced lines, inside maxW x maxH. */
 function fitName(g: CanvasRenderingContext2D, text: string, maxW: number, maxH: number, minPx: number, maxPx: number) {
@@ -228,7 +233,7 @@ function paintCell(g: CanvasRenderingContext2D, index: number, game: GameState, 
   const name = cardName(t.name);
 
   // price strip text (bottom), decided first: its height shapes the name area
-  const stripH = u(size.kind === "column" ? 0.44 : 0.5);
+  const stripH = u(size.kind === "column" ? 0.52 : 0.58);
   let text = "";
   let fill = "#e6d4a4";
   let ink = INK;
@@ -258,7 +263,7 @@ function paintCell(g: CanvasRenderingContext2D, index: number, game: GameState, 
   const tx0 = wide ? pad + imgW + u(0.1) : pad;
   const tw = W - tx0 - pad;
   // row cards: the picture fills the top (bottom edge at imgBottom); the price strip straddles that edge
-  const imgBottom = H - u(1.4); // plate top (row cards)
+  const imgBottom = H - u(1.58); // plate top (row cards)
 
 
   // image slot (wide cells): the optional 2D artwork, else a zone/special gradient with a glyph
@@ -320,10 +325,10 @@ function paintCell(g: CanvasRenderingContext2D, index: number, game: GameState, 
 
 
   if (!wide) {
-    // row cards: translucent parchment plate over the lower part of the full-bleed picture (name, price strip on its top edge)
+    // row cards: opaque parchment plate over the lower part of the full-bleed picture (name, price strip on its top edge)
     const pg = g.createLinearGradient(0, imgBottom, 0, H - pad);
-    pg.addColorStop(0, "rgba(247,238,211,0.9)");
-    pg.addColorStop(1, "rgba(230,212,164,0.94)");
+    pg.addColorStop(0, "rgba(249,242,220,0.95)");
+    pg.addColorStop(1, "rgba(234,218,176,0.98)");
     g.fillStyle = pg;
     g.fillRect(pad, imgBottom, W - 2 * pad, H - pad - imgBottom);
   }
@@ -331,13 +336,18 @@ function paintCell(g: CanvasRenderingContext2D, index: number, game: GameState, 
   // name
   const nameTop = wide ? pad + u(0.1) : imgBottom + u(0.28);
   const nameBot = wide ? H - pad - (text ? stripH + u(0.06) : 0) : H - pad - u(0.04);
-  const sMax = wide ? (size.d > 2 ? u(0.7) : u(0.62)) : u(0.66);
-  const { lines, size: nSize } = fitName(g, name, tw - u(0.16), nameBot - nameTop, u(0.4), sMax);
+  const sMax = wide ? (size.d > 2 ? u(0.86) : u(0.76)) : u(0.82);
+  const { lines, size: nSize } = fitName(g, name, tw - u(0.16), nameBot - nameTop, u(0.46), sMax);
   const lh = nSize * 1.05;
   const cy0 = nameTop + (nameBot - nameTop - lh * lines.length) / 2 + lh / 2;
   g.font = NAME_FONT(nSize);
-  g.fillStyle = INK;
+  // bold ink with a very subtle light halo so the name stays crisp at oblique camera angles
+  g.save();
+  g.fillStyle = "#140d06";
+  g.shadowColor = "rgba(255,248,224,0.5)";
+  g.shadowBlur = u(0.05);
   lines.forEach((ln, k) => g.fillText(ln, tx0 + tw / 2, cy0 + k * lh));
+  g.restore();
 
   // badges: protection rounds and garrison size (no figures on the board)
   const badges: string[] = [];
@@ -346,18 +356,18 @@ function paintCell(g: CanvasRenderingContext2D, index: number, game: GameState, 
   if (garrisonCount > 0 && owner) badges.push(`⚔${garrisonCount}`);
   if (badges.length) {
     const label = badges.join(" ");
-    const bpx = u(0.26);
+    const bpx = u(0.32);
     g.font = `700 ${bpx}px "Segoe UI Emoji", sans-serif`;
-    const bw = g.measureText(label).width + u(0.12);
+    const bw = g.measureText(label).width + u(0.14);
     const bx = wide ? pad + imgW - pad - bw - u(0.02) : W - pad - bw;
     const by = wide ? pad + u(0.04) : pad + u(0.02);
-    roundRect(g, bx, by, bw, u(0.3), u(0.1));
-    g.fillStyle = "rgba(29,20,11,0.85)";
+    roundRect(g, bx, by, bw, u(0.36), u(0.1));
+    g.fillStyle = "rgba(29,20,11,0.88)";
     g.fill();
     g.fillStyle = "#f7e7b0";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(label, bx + bw / 2, by + u(0.15));
+    g.fillText(label, bx + bw / 2, by + u(0.18));
   }
 
   // price strip (bottom of the text column)
@@ -371,7 +381,7 @@ function paintCell(g: CanvasRenderingContext2D, index: number, game: GameState, 
   g.lineWidth = Math.max(1, u(0.025));
   g.stroke();
   if (text) {
-    const ps = fitOne(g, text, PRICE_FONT, sw - u(0.12), u(0.36), u(0.56));
+    const ps = fitOne(g, text, PRICE_FONT, sw - u(0.12), u(0.42), u(0.66));
     g.font = PRICE_FONT(ps);
     g.textAlign = "center";
     g.textBaseline = "middle";
@@ -405,7 +415,7 @@ export class TileAtlas {
     this.ctx = this.canvas.getContext("2d") as CanvasRenderingContext2D;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture.anisotropy = 8;
+    this.texture.anisotropy = 16;
 
     for (const i of TILE_IMAGES) {
       const img = new Image();
@@ -420,7 +430,7 @@ export class TileAtlas {
     // the card text uses the @fontsource faces: repaint once they are in, so the first paint is not a fallback
     const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
     if (fonts) {
-      Promise.all([fonts.load(NAME_FONT(40)), fonts.load(PRICE_FONT(26))])
+      Promise.all([fonts.load(NAME_FONT(80)), fonts.load(PRICE_FONT(52))])
         .catch(() => {})
         .then(() => {
           if (this.disposed) return;

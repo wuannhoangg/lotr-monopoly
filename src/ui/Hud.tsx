@@ -238,6 +238,18 @@ export function Hud({
           <Icon name="help" size={18} />
         </button>
         <button
+          className="panel mute-btn wiki-btn"
+          onClick={() => useStore.getState().setWikiOpen(true)}
+          title="Sổ địa danh (xem mọi vùng đất)"
+          aria-label="Sổ địa danh"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 6.5c2.8-1.2 5.7-1.2 9 .6 3.3-1.8 6.2-1.8 9-.6v12c-2.8-1.2-5.7-1.2-9 .6-3.3-1.8-6.2-1.8-9-.6z" />
+            <path d="M12 7.1v12" />
+            <path d="M6.2 10.2c1.3-.4 2.4-.4 3.6-.1M6.2 13.4c1.3-.4 2.4-.4 3.6-.1M14.2 10.1c1.2-.3 2.3-.3 3.6.1M14.2 13.3c1.2-.3 2.3-.3 3.6.1" />
+          </svg>
+        </button>
+        <button
           className="panel mute-btn"
           onClick={toggleMute}
           title={muted ? S.hud.unmute : S.hud.mute}

@@ -15,13 +15,31 @@ import { useMenu } from "./menuState";
 import { resumeSavedHost, savedRoomHint, useLobby } from "../../net/lobbyStore";
 import { useStore } from "../../store";
 
+/** URL mời (search + hash) đã xử lý: quay lại menu từ ván không mở lại màn nhập mã. */
+let handledInviteKey: string | null = null;
+
+/** Bỏ tham số join khỏi URL khi người chơi đã rời màn nhập mã/sảnh. */
+function stripJoinFromUrl(): void {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("join");
+  if (/[#&]join=/i.test(url.hash)) {
+    const stripped = url.hash.replace(/([#&])join=[^&]*/i, "");
+    url.hash = /^&/.test(stripped) ? `#${stripped.slice(1)}` : stripped;
+  }
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    window.history.replaceState(null, "", next);
+  }
+  handledInviteKey = null;
+}
+
 export function MenuRoot() {
   const view = useMenu((s) => s.view);
   const modal = useMenu((s) => s.modal);
   const lobbyStatus = useLobby((s) => s.status);
 
   // Phòng đã lưu của tab này (tải lại trang): chủ phòng mở lại đúng phòng, khách vào lại ghế bằng token.
-  // Khai báo trước effect link mời bên dưới: effect đó xóa hash, nên phải đọc hash trước khi nó chạy.
+  // Khai báo trước effect link mời bên dưới: link mời luôn thắng phòng đã lưu.
   useEffect(() => {
     if (readJoinCodeFromHash() !== null) return; // link mời thắng phòng đã lưu
     const saved = savedRoomHint();
@@ -36,13 +54,15 @@ export function MenuRoot() {
     }
   }, []);
 
-  // Link mời #join=CODE: mở thẳng màn nhập mã (cũng khi hash đổi lúc đang mở trang).
-  // Hash được xóa ngay sau khi đọc, để quay lại menu từ ván không mở lại màn nhập mã.
+  // Link mời ?join=CODE / #join=CODE: mở thẳng màn nhập mã (cũng khi URL đổi lúc đang mở trang).
+  // KHÔNG xóa tham số join khỏi URL: Messenger/Facebook phải chuyển nguyên link mời sang Safari/Chrome.
   useEffect(() => {
     const check = () => {
       const code = readJoinCodeFromHash();
       if (code === null) return;
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      const key = `${window.location.search}|${window.location.hash}`;
+      if (handledInviteKey === key) return;
+      handledInviteKey = key;
       useMenu.getState().openJoin(code);
     };
     check();
@@ -63,6 +83,11 @@ export function MenuRoot() {
   useEffect(() => {
     const prev = lastView.current;
     lastView.current = view;
+    // Rời màn nhập mã/sảnh về menu: lúc này mới xóa join khỏi URL. Khi còn ở join/lobby phải giữ nguyên link
+    // để "Mở bằng Safari/Chrome" của Messenger chuyển được mã phòng.
+    if (view === "menu" && (prev === "join" || prev === "lobby") && readJoinCodeFromHash() !== null) {
+      stripJoinFromUrl();
+    }
     if (prev !== "create" && prev !== "join") return;
     if (view === "lobby") return;
     const st = useLobby.getState();

@@ -1,5 +1,5 @@
 // Màn "Tham gia phòng": năm ô nhập mã (tự viết hoa, tự nhảy ô, dán được, chặn ký tự dễ nhầm),
-// tự gửi khi đủ 5 ký tự hợp lệ, điền sẵn và tự gửi khi mở từ link #join=CODE.
+// tự gửi khi đủ 5 ký tự hợp lệ, điền sẵn khi mở từ link mời (?join=CODE / #join=CODE).
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Corners, RingIcon, RuneDivider } from "../Ornaments";
 import { S } from "../strings";
@@ -8,6 +8,7 @@ import { useLobby, forbiddenRoomCodeChars, isValidRoomCode, normalizeRoomCode } 
 import { NET_TEXT } from "../../net/text";
 import { ROOM_CODE_LENGTH, isRoomChar } from "./roomCode";
 import { pressTick } from "./menuSfx";
+import { isInAppBrowser } from "./menuConfig";
 
 function forbiddenHint(chars: string[]): string {
   const list = [...new Set(chars)].join(", ");
@@ -52,15 +53,25 @@ export function JoinRoom() {
     if (useLobby.getState().status === "error") useLobby.getState().clearError();
   }, []);
 
-  // Link mời: điền sẵn và tự gửi một lần (cũng khi link được mở lúc đang ở màn này)
+  // Link mời: điền sẵn một lần (cũng khi link được mở lúc đang ở màn này).
+  // Trình duyệt trong ứng dụng (Messenger/FB/IG/Zalo/Line) KHÔNG tự gửi: tránh chiếm ghế ảo trước khi
+  // người chơi kịp mở sang Safari/Chrome. Ở đó chỉ cần bấm "Vào sảnh" một lần là vào ngay.
   useEffect(() => {
     if (!prefill) return;
     useMenu.setState({ joinPrefill: null });
     const v = normalizeRoomCode(prefill);
     if (v.length === ROOM_CODE_LENGTH) {
       setChars(v.split(""));
-      if (isValidRoomCode(v)) submit(v);
-      else fail(forbiddenHint(forbiddenRoomCodeChars(v)));
+      if (!isValidRoomCode(v)) {
+        fail(forbiddenHint(forbiddenRoomCodeChars(v)));
+      } else if (isInAppBrowser()) {
+        setLocal({
+          text: "Đang mở trong trình duyệt ứng dụng. Bấm 'Vào sảnh' bên dưới để vào ngay, hoặc chọn mở bằng Safari/Chrome.",
+          error: false,
+        });
+      } else {
+        submit(v);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefill]);

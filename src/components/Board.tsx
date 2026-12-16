@@ -1,11 +1,12 @@
 // Board: oak slab, stone plinth and corner landmarks (world/frame), the centre diorama (City), the 40 flat 2D tile
 // cards on one batched mesh (world/tileCards: one canvas atlas, repainted per changed cell), the buildings (1-4
 // houses, 5 = castle), and the hover / focus info card. Hover is read from the card mesh's face index.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { ThreeEvent } from "@react-three/fiber";
 import { cinematicLevel } from "../fx/cinematic";
+import { useStore } from "../store";
 import { BOARD } from "../game/board";
 import type { GameState } from "../game/types";
 import { cellSize, tileCenter } from "./positions";
@@ -46,6 +47,8 @@ export function Board({ game }: { game: GameState }) {
   // info card: under the pointer, else the tile tapped last (touch has no hover), else the last move's tile
   const [hovered, setHovered] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
+  // pointer-down position: a click only inspects when the pointer barely moved (never after a camera pan/rotate)
+  const downRef = useRef<{ x: number; y: number } | null>(null);
   const focus = game.lastMove?.to ?? null;
   const atlas = useMemo(() => new TileAtlas(), []);
   useEffect(() => () => atlas.dispose(), [atlas]);
@@ -83,8 +86,17 @@ export function Board({ game }: { game: GameState }) {
         }}
         onPointerDown={(e: ThreeEvent<PointerEvent>) => {
           if (e.faceIndex == null) return;
+          downRef.current = { x: e.clientX, y: e.clientY };
           const i = Math.floor(e.faceIndex / 2);
           setPinned((p) => (p === i ? null : i));
+        }}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          if (e.faceIndex == null) return;
+          const d = downRef.current;
+          downRef.current = null;
+          if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 10) return;
+          e.stopPropagation();
+          useStore.getState().setInspectedTile(Math.floor(e.faceIndex / 2));
         }}
         onPointerOut={() => setHovered(null)}
       />

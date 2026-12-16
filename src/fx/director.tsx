@@ -18,7 +18,7 @@ import { wfClear } from "./wfStage";
 import { setActiveSkip, setSkipVisible, showBanner, showToast, type Playing } from "./wfDom";
 import { setCinematic } from "./cinematic";
 import { setCameraAllowed } from "./camera";
-import { speedFor, speedMultiplier, involvesHuman, hopSeconds } from "./speed";
+import { speedFor, speedMultiplier, involvesHuman, hopSeconds, dicePreMoveDelay } from "./speed";
 import { BUFF_META } from "../game/buffs";
 import { WORLD_EVENT_META } from "../game/worldEvents";
 import { playBattle } from "./wfWar";
@@ -313,7 +313,7 @@ function play(q: Queued): number | Playing {
       // the piece hop itself is animated by Piece.tsx; wait for it to land.
       // dice null = a spell lifted or pushed the hero (eagles, teleport): its own cinematic carries the visuals.
       if (ev.dice === null) return 0.2;
-      return ((ev.to - ev.from + 40) % 40) * hopSeconds(q.human) + 0.2;
+      return dicePreMoveDelay() + ((ev.to - ev.from + 40) % 40) * hopSeconds(q.human) + 0.2;
 
     case "passGo": {
       const p = piecePos(g, ev.player) ?? tilePos(0);

@@ -14,7 +14,7 @@ import type { Player } from "../game/types";
 import { tileAnchor } from "./positions";
 import { useStore } from "../store";
 import { fxBus } from "../fx/bus";
-import { hopSeconds } from "../fx/speed";
+import { hopSeconds, dicePreMoveDelay } from "../fx/speed";
 import { HOP_SECONDS } from "../fx/bus";
 import { fx } from "../fx/particles";
 import { sfx } from "../fx/sound";
@@ -61,8 +61,8 @@ function heroScale(role: ModelRole): number {
   return HERO_HEIGHT / (MODEL_CFG[role]?.height ?? HERO_HEIGHT);
 }
 
-/** Whole-piece scale so the (now flat, readable) tile cards stay uncovered. */
-const PIECE_SCALE = 0.65;
+/** Whole-piece scale: large and distinct on phone screens while keeping tile cards readable. */
+const PIECE_SCALE = 0.9;
 
 export const PIECE_SIZE = 1; // kept for API compatibility: models are already sized to HERO_HEIGHT
 
@@ -73,6 +73,9 @@ function flashWhite(root: THREE.Object3D, peak = 0.9, decay = 0.3): void {
   forEachMaterial(root, (m) => {
     if (m instanceof THREE.MeshStandardMaterial) {
       if (!m.userData.baseEmissive) m.userData.baseEmissive = m.emissive.clone();
+      if (m.userData.baseEmissiveIntensity === undefined) {
+        m.userData.baseEmissiveIntensity = m.emissiveIntensity;
+      }
       mats.push(m);
     }
   });
@@ -80,7 +83,10 @@ function flashWhite(root: THREE.Object3D, peak = 0.9, decay = 0.3): void {
   const apply = () => {
     for (const m of mats) {
       const base = m.userData.baseEmissive as THREE.Color;
+      const baseInt = (m.userData.baseEmissiveIntensity as number | undefined) ?? 1;
       m.emissive.copy(base).lerp(WHITE, p.v * peak);
+      // restore the player-colour glow exactly when the flash ends (brighter only during the flash)
+      m.emissiveIntensity = baseInt * (1 + p.v * 0.8);
     }
   };
   gsap
@@ -183,7 +189,10 @@ export function Piece({
   const haloRef = useRef<THREE.SpriteMaterial>(null);
   const haloRingRef = useRef<THREE.MeshBasicMaterial>(null);
   const tlRef = useRef<ReturnType<typeof gsap.timeline> | null>(null);
+  const slotTweenRef = useRef<ReturnType<typeof gsap.to> | null>(null);
   const prevPos = useRef(player.position);
+  const prevSlotRef = useRef(slot);
+  const initialAnchorRef = useRef(tileAnchor(player.position, slot));
   const trailClock = useRef(0);
   const lastXZ = useRef({ x: 0, z: 0 });
   const heading = useRef(0);
@@ -239,7 +248,27 @@ export function Piece({
     prevPos.current = to;
     const root = rootRef.current;
     const squash = squashRef.current;
-    if (!root || !squash || from === to) return;
+    if (!root || !squash) return;
+    if (from === to) {
+      // same tile: re-separate pieces only when this player's slot changed (and not mid-hop)
+      if (prevSlotRef.current !== slot) {
+        prevSlotRef.current = slot;
+        const tl = tlRef.current;
+        if (!tl || !tl.isActive()) {
+          const a = tileAnchor(to, slot);
+          slotTweenRef.current?.kill();
+          slotTweenRef.current = gsap.to(root.position, {
+            x: a.x,
+            z: a.z,
+            duration: 0.25,
+            ease: "power1.inOut",
+          });
+        }
+      }
+      return;
+    }
+    const prevSlot = prevSlotRef.current;
+    prevSlotRef.current = slot;
     // a spell moved the hero (eagles lift it away): no tile-by-tile walk. The piece is hidden during the flight
     // (the "carry" command) and reappears at its new tile, so snap there now.
     const lifted = useStore.getState().game?.events.some(
@@ -249,16 +278,27 @@ export function Piece({
           (e.spell === "teleport" && (e as { targetPlayer?: number }).targetPlayer === player.id)),
     );
     if (lifted) {
+      slotTweenRef.current?.kill();
       const a = tileAnchor(to, slot);
       root.position.set(a.x, BASE_Y, a.z);
       return;
     }
+
+    // a dice roll holds the hero still at its current tile while the dice settle and the result is read
+    const events = useStore.getState().game?.events ?? [];
+    const hasDiceMove = events.some((e) => e.type === "move" && e.player === player.id && e.dice !== null);
 
     let tl = tlRef.current;
     let t = 0;
     if (!tl || tl.progress() >= 1) {
       tl = gsap.timeline();
       tlRef.current = tl;
+      slotTweenRef.current?.kill();
+      slotTweenRef.current = null;
+      // hold cleanly at the exact spot we are leaving (prevSlot on `from`) while the dice roll & pause
+      const a0 = tileAnchor(from, prevSlot);
+      root.position.set(a0.x, BASE_Y, a0.z);
+      if (hasDiceMove) t = dicePreMoveDelay();
     } else {
       t = tl.duration();
     }
@@ -441,6 +481,7 @@ export function Piece({
   }, [player.bankrupt]);
   useEffect(() => () => {
     tlRef.current?.kill();
+    slotTweenRef.current?.kill();
   }, []);
 
   useFrame((state, dt) => {
@@ -448,7 +489,16 @@ export function Piece({
     const ph = player.id * 1.7;
     const f = flags.current;
     const root = rootRef.current;
-    const hopping = tlRef.current !== null && tlRef.current.isActive();
+    // actual displacement: during the leading dice-delay gap the timeline is active but root stays still
+    let dx = 0;
+    let dz = 0;
+    if (root) {
+      dx = root.position.x - lastXZ.current.x;
+      dz = root.position.z - lastXZ.current.z;
+      lastXZ.current.x = root.position.x;
+      lastXZ.current.z = root.position.z;
+    }
+    const hopping = tlRef.current !== null && tlRef.current.isActive() && (dx !== 0 || dz !== 0);
 
     // clip choice: an event clip holds for its time, otherwise walk while hopping, else idle
     if (performance.now() / 1000 >= holdUntil.current) {
@@ -458,10 +508,6 @@ export function Piece({
     // heading: face the direction of travel (kept while standing still)
     const yaw = yawRef.current;
     if (root && yaw) {
-      const dx = root.position.x - lastXZ.current.x;
-      const dz = root.position.z - lastXZ.current.z;
-      lastXZ.current.x = root.position.x;
-      lastXZ.current.z = root.position.z;
       if (dx * dx + dz * dz > 1e-8) {
         const target = Math.atan2(dx, dz);
         heading.current += angleDiff(heading.current, target) * Math.min(1, dt * 14);
@@ -517,11 +563,15 @@ export function Piece({
       <group ref={tombRef} position={[a.x, BASE_Y, a.z]} visible={false}>
         <Tomb />
       </group>
-      <group ref={rootRef} position={[a.x, BASE_Y, a.z]} scale={PIECE_SCALE}>
+      <group
+        ref={rootRef}
+        position={[initialAnchorRef.current.x, BASE_Y, initialAnchorRef.current.z]}
+        scale={PIECE_SCALE}
+      >
         {/* owner-coloured base disc, resting on the tile plate (root y = feet on the plate) */}
-        <mesh position={[0, 0.02, 0]}>
-          <cylinderGeometry args={[0.4, 0.42, 0.04, 24]} />
-          <meshStandardMaterial color={player.color} emissive={player.color} emissiveIntensity={0.8} />
+        <mesh position={[0, 0.03, 0]}>
+          <cylinderGeometry args={[0.46, 0.5, 0.06, 24]} />
+          <meshStandardMaterial color={player.color} emissive={player.color} emissiveIntensity={1.0} />
         </mesh>
         {/* aura ring (current player) */}
         <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -590,11 +640,11 @@ export function Piece({
             <group ref={leanRef}>
               <group ref={bobRef}>
                 <group ref={squashRef}>
-                  <Model role={role} anim={anim} scale={scale} tint="#ffffff" />
+                  <Model role={role} anim={anim} scale={scale} colorize={player.color} />
                   {weaponCfg && (
                     <group position={weaponCfg.hand} rotation={[0, 0, -0.2]}>
                       <group ref={weaponRef}>
-                        <Model role="prop_sword" scale={weaponCfg.size} tint="#ffffff" castShadow={false} />
+                        <Model role="prop_sword" scale={weaponCfg.size} tint={player.color} castShadow={false} />
                       </group>
                     </group>
                   )}

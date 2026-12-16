@@ -18,6 +18,8 @@ export interface ModelProps {
   scale?: number;
   /** Multiplies the material colour. Clones materials per instance only when set. */
   tint?: string;
+  /** Repaints the whole model in this colour (strong player colour + self-lit emissive). Takes precedence over `tint`. */
+  colorize?: string;
   castShadow?: boolean;
   position?: [number, number, number];
   rotation?: [number, number, number];
@@ -30,16 +32,46 @@ function tintMaterial(m: THREE.Material, c: THREE.Color): THREE.Material {
   return copy;
 }
 
-/** Clone the rig, apply tint/shadows, then normalise: height (or span) to cfg.height, feet at y=0, centred on XZ. */
-function prepare(src: THREE.Group, cfg: ModelCfg | undefined, tint: string | undefined, castShadow: boolean): THREE.Group {
+/**
+ * Repaint one material in the player's colour. The colour is multiplied into the texture (details stay visible) and a
+ * gentle emissive that follows the same texture keeps the shaded side from going dark, without the flat, blown-out look
+ * (and bloom halo) a strong flat emissive gives.
+ */
+function colorizeMaterial(m: THREE.Material, target: THREE.Color): THREE.Material {
+  const copy = m.clone();
+  const mat = copy as THREE.MeshStandardMaterial;
+  if (mat.color) mat.color.copy(target).lerp(new THREE.Color("#ffffff"), 0.12);
+  if (mat.emissive) {
+    mat.emissive.copy(target);
+    mat.emissiveIntensity = 0.2;
+    if (mat.map) mat.emissiveMap = mat.map;
+  }
+  if (typeof mat.metalness === "number") mat.metalness = Math.min(mat.metalness, 0.1);
+  if (typeof mat.roughness === "number") mat.roughness = Math.max(0.5, Math.min(mat.roughness, 0.8));
+  return copy;
+}
+
+/** Clone the rig, apply colour/tint/shadows, then normalise: height (or span) to cfg.height, feet at y=0, centred on XZ. */
+function prepare(
+  src: THREE.Group,
+  cfg: ModelCfg | undefined,
+  tint: string | undefined,
+  colorize: string | undefined,
+  castShadow: boolean,
+): THREE.Group {
   const root = cloneRig(src) as THREE.Group;
   const tintColor = tint ? new THREE.Color(tint) : undefined;
+  const colorizeColor = colorize ? new THREE.Color(colorize) : undefined;
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
-    if (tintColor) {
+    if (colorizeColor) {
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map((m) => colorizeMaterial(m, colorizeColor))
+        : colorizeMaterial(mesh.material, colorizeColor);
+    } else if (tintColor) {
       mesh.material = Array.isArray(mesh.material)
         ? mesh.material.map((m) => tintMaterial(m, tintColor))
         : tintMaterial(mesh.material, tintColor);
@@ -69,14 +101,14 @@ function pickClip(clips: THREE.AnimationClip[], cfg: ModelCfg | undefined, key: 
 }
 
 export const Model = forwardRef<THREE.Group, ModelProps>(function Model(
-  { role, anim = "idle", scale = 1, tint, castShadow = true, position, rotation },
+  { role, anim = "idle", scale = 1, tint, colorize, castShadow = true, position, rotation },
   ref,
 ) {
   const gltf = useGLTF(MODEL_URL[role]);
   const cfg = MODEL_CFG[role];
   const holder = useMemo(
-    () => prepare(gltf.scene, cfg, tint, castShadow),
-    [gltf.scene, cfg, tint, castShadow],
+    () => prepare(gltf.scene, cfg, tint, colorize, castShadow),
+    [gltf.scene, cfg, tint, colorize, castShadow],
   );
   const mixer = useMemo(() => new THREE.AnimationMixer(holder), [holder]);
   const clip = useMemo(() => pickClip(gltf.animations, cfg, anim), [gltf.animations, cfg, anim]);

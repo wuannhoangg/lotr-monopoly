@@ -65,6 +65,12 @@ interface Store {
   netApply: (game: GameState) => void;
   /** Network game start: install the first state (host or client). No autosave; save-resume stays local-only. */
   netStart: (game: GameState, pieces: number[]) => void;
+  /** Tile whose full 2D detail card is open (presentation only; any tile, owned or not). */
+  inspectedTile: number | null;
+  setInspectedTile: (tile: number | null) => void;
+  /** Land encyclopedia ("Sổ Địa Danh") modal open (presentation only). */
+  wikiOpen: boolean;
+  setWikiOpen: (open: boolean) => void;
 }
 
 export type NetMode = "local" | "host" | "client";
@@ -447,9 +453,13 @@ export const useStore = create<Store>((set, get) => {
       // host and client both keep run statistics; the events of the state are tallied once, here
       set({ game, stats: s.mode !== "local" ? tally(s.stats, game) : s.stats });
     },
+    inspectedTile: null,
+    setInspectedTile: (tile) => set({ inspectedTile: tile }),
+    wikiOpen: false,
+    setWikiOpen: (open) => set({ wikiOpen: open }),
     netStart: (game, pieces) => {
       cancelAI();
-      set({ game, pieces, stats: freshStats(game.players.length) });
+      set({ game, pieces, stats: freshStats(game.players.length), inspectedTile: null, wikiOpen: false });
     },
     newGame: (configs, pieces) => {
       if (get().mode !== "local") return; // network games start from the lobby, never from the local start screen
@@ -460,7 +470,7 @@ export const useStore = create<Store>((set, get) => {
       );
       const ids = configs.map((_, i) => pieces?.[i] ?? i);
       const stats = freshStats(configs.length);
-      set({ pieces: ids, stats, game });
+      set({ pieces: ids, stats, game, inspectedTile: null, wikiOpen: false });
       writeSave(game, ids, stats);
       set({ hasSave: true });
       scheduleAI(get, commit);
@@ -479,7 +489,7 @@ export const useStore = create<Store>((set, get) => {
     },
     leaveToMenu: () => {
       cancelAI();
-      set({ game: null });
+      set({ game: null, inspectedTile: null, wikiOpen: false });
     },
     dispatch: (action) => {
       const s = get();

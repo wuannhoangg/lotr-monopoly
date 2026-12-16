@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { sfx } from "../fx/sound";
 import { shakeCamera } from "../fx/camera";
-import { speedMultiplier } from "../fx/speed";
+import { speedMultiplier, DICE_SETTLE_BASE_S, DICE_READ_HOLD_S } from "../fx/speed";
 import { glowTexture } from "../world/assets";
 import { useStore } from "../store";
 import type { GameEvent } from "../game/types";
@@ -28,9 +28,14 @@ const CENTRE_Z = 3.2;
 const SEP = 1.25;
 /** Base timeline in seconds at 1x. */
 const TUMBLE_T = 1.2;
-const SPIN_START = 1.65;
 const HOLD = 3.4; // hover time before the fade (the hero walks meanwhile)
 const FADE_T = 0.7;
+/** Floating result badge canvas + its on-screen size (world units). */
+const BADGE_CANVAS_W = 512;
+const BADGE_CANVAS_H = 160;
+const BADGE_WORLD_W = 9.6;
+const BADGE_WORLD_H = (BADGE_WORLD_W * BADGE_CANVAS_H) / BADGE_CANVAS_W;
+const BADGE_POP_S = 0.18;
 /** Seconds of the bounce keyframes (age, base seconds). */
 const BOUNCE_1 = 0.95;
 const BOUNCE_2 = 1.5;
@@ -123,6 +128,109 @@ function drawFace(value: number): HTMLCanvasElement {
   return c;
 }
 
+/** Rounded pill outline on a 2D canvas. */
+function pillPath(x: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, r: number): void {
+  const l = cx - w / 2;
+  const t = cy - h / 2;
+  const rr = cx + w / 2;
+  const bb = cy + h / 2;
+  x.beginPath();
+  x.moveTo(l + r, t);
+  x.arcTo(rr, t, rr, bb, r);
+  x.arcTo(rr, bb, l, bb, r);
+  x.arcTo(l, bb, l, t, r);
+  x.arcTo(l, t, rr, t, r);
+  x.closePath();
+}
+
+/** Floating result badge: dark parchment pill with a gold border and crisp bold result text. */
+function drawResultBadge(values: [number, number]): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = BADGE_CANVAS_W;
+  c.height = BADGE_CANVAS_H;
+  const x = c.getContext("2d");
+  if (!x) return c;
+  const [a, b] = values;
+  const sum = a + b;
+  const doubles = a === b;
+  const main = `${a} + ${b} = ${sum}`;
+  const suffix = doubles ? " · SONG HỢP!" : "";
+  const pad = 12;
+  const w = BADGE_CANVAS_W - pad * 2;
+  const h = BADGE_CANVAS_H - pad * 2;
+  const cx = BADGE_CANVAS_W / 2;
+  const cy = BADGE_CANVAS_H / 2;
+
+  // dark parchment pill with a soft drop shadow
+  x.save();
+  x.shadowColor = "rgba(0,0,0,0.7)";
+  x.shadowBlur = 18;
+  x.shadowOffsetY = 6;
+  pillPath(x, cx, cy, w, h, 36);
+  const fill = x.createLinearGradient(0, pad, 0, BADGE_CANVAS_H - pad);
+  fill.addColorStop(0, "rgba(62,46,26,0.96)");
+  fill.addColorStop(1, "rgba(24,17,10,0.96)");
+  x.fillStyle = fill;
+  x.fill();
+  x.restore();
+  // gold border + thin inner ivory line
+  pillPath(x, cx, cy, w, h, 36);
+  x.lineWidth = 8;
+  x.strokeStyle = "#f2c96b";
+  x.stroke();
+  pillPath(x, cx, cy, w - 22, h - 22, 26);
+  x.lineWidth = 2;
+  x.strokeStyle = "rgba(255,243,200,0.5)";
+  x.stroke();
+
+  // shrink the text until it fits inside the pill
+  const maxW = w - 52;
+  let mainFont = 76;
+  let suffixFont = 38;
+  const setMain = () => {
+    x.font = `900 ${mainFont}px Georgia, "Times New Roman", serif`;
+  };
+  const setSuffix = () => {
+    x.font = `800 ${suffixFont}px Georgia, "Times New Roman", serif`;
+  };
+  const measure = () => {
+    setMain();
+    let tw = x.measureText(main).width;
+    if (suffix) {
+      setSuffix();
+      tw += x.measureText(suffix).width;
+    }
+    return tw;
+  };
+  while (measure() > maxW && mainFont > 28) {
+    mainFont -= 2;
+    suffixFont = Math.max(18, Math.round(mainFont * 0.48));
+  }
+
+  x.textAlign = "left";
+  x.textBaseline = "middle";
+  x.lineJoin = "round";
+  x.lineWidth = 8;
+  x.strokeStyle = "rgba(18,11,4,0.92)";
+  const y = cy + 3;
+  let tx = cx - measure() / 2;
+  setMain();
+  x.strokeText(main, tx, y);
+  const grad = x.createLinearGradient(0, 34, 0, BADGE_CANVAS_H - 34);
+  grad.addColorStop(0, "#fff6d6");
+  grad.addColorStop(1, "#f4cf6e");
+  x.fillStyle = grad;
+  x.fillText(main, tx, y);
+  tx += x.measureText(main).width;
+  if (suffix) {
+    setSuffix();
+    x.strokeText(suffix, tx, y + 4);
+    x.fillStyle = doubles ? "#ffd45c" : "#f4cf6e";
+    x.fillText(suffix, tx, y + 4);
+  }
+  return c;
+}
+
 let faceMats: THREE.MeshStandardMaterial[] | null = null;
 function getFaceMats(): THREE.MeshStandardMaterial[] {
   if (!faceMats) {
@@ -180,7 +288,9 @@ function DiceRun({ values }: { values: [number, number] }) {
   const off = mult === 0;
   // age runs in base seconds: faster at higher fx speed, 'off' skips the toss and runs fast
   const rate = off ? 3 : mult;
-  const holdAt = off ? 0.9 : HOLD;
+  // after the dice settle, hold them still for DICE_READ_HOLD_S real seconds (0.55 s real when off)
+  const readHoldBase = off ? 1.5 : DICE_READ_HOLD_S * rate;
+  const holdAt = off ? 1.65 : Math.max(HOLD, DICE_SETTLE_BASE_S + readHoldBase + 0.45 * rate);
 
   const xs = [-SEP, SEP];
   const mats = useMemo(() => [overlayFaceMats(), overlayFaceMats()], []);
@@ -209,8 +319,28 @@ function DiceRun({ values }: { values: [number, number] }) {
   const spin = useRef<(THREE.Group | null)[]>([null, null]);
   const tumble = useRef<(THREE.Group | null)[]>([null, null]);
   const root = useRef<THREE.Group>(null);
+  const badgeRef = useRef<THREE.Sprite>(null);
   const age = useRef(0);
   const bounced = useRef([false, false]);
+
+  // floating "4 + 5 = 9" badge, shown above the dice once they settle
+  const badgeTex = useMemo(() => {
+    const tex = new THREE.CanvasTexture(drawResultBadge(values));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, [values]);
+  const badgeMat = useMemo(
+    () =>
+      new THREE.SpriteMaterial({
+        map: badgeTex,
+        transparent: true,
+        opacity: 0,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [badgeTex],
+  );
 
   useEffect(() => {
     const m = mats;
@@ -218,8 +348,10 @@ function DiceRun({ values }: { values: [number, number] }) {
     return () => {
       m.flat().forEach((x) => x.dispose());
       g.forEach((x) => x.dispose());
+      badgeMat.dispose();
+      badgeTex.dispose();
     };
-  }, [mats, glowMats]);
+  }, [mats, glowMats, badgeMat, badgeTex]);
 
   useFrame((_, dt) => {
     const r = root.current;
@@ -231,6 +363,8 @@ function DiceRun({ values }: { values: [number, number] }) {
       r.visible = false;
       return;
     }
+    // once the toss is over the dice must be readable: no spinning, only a tiny breathing pulse
+    const settled = off || a >= DICE_SETTLE_BASE_S;
     // landing-free bounces: one clack per bounce, a faint camera nudge on the first
     if (!off) {
       if (!bounced.current[0] && a >= BOUNCE_1) {
@@ -251,11 +385,13 @@ function DiceRun({ values }: { values: [number, number] }) {
       const y = off ? HOVER_Y : heightAt(a);
       const drift = off ? 0 : (1 - clamp01(a / 0.65)) * (i === 0 ? -0.6 : 0.6);
       p.position.set(xs[i] + drift, y + f * 1.2, CENTRE_Z);
-      p.scale.setScalar(1 - 0.7 * f);
-      // tumble from a random pose to the rest pose (plus turns), then hover
-      if (off) {
+      const pulse = settled ? 1 + Math.sin(a * 2.2 + i * 1.3) * 0.012 : 1;
+      p.scale.setScalar((1 - 0.7 * f) * pulse);
+      // tumble from a random pose to the rest pose (plus turns); then hold the rolled face rock-steady
+      if (settled) {
         t.rotation.copy(target[i]);
-        s.rotation.y = 0;
+        // a barely-there sway around the vertical (keeps the top face and pips readable)
+        s.rotation.y = off ? 0 : Math.sin(a * 1.1 + i * 1.7) * 0.04;
       } else {
         const e = easeOut(clamp01(a / TUMBLE_T));
         t.rotation.set(
@@ -263,12 +399,26 @@ function DiceRun({ values }: { values: [number, number] }) {
           start[i].y + (target[i].y - start[i].y) * e,
           start[i].z + (target[i].z - start[i].z) * e,
         );
-        // slow turn around the world vertical: a pre-multiplied yaw keeps the top face
-        s.rotation.y = a > SPIN_START ? (a - SPIN_START) * 0.55 : 0;
+        s.rotation.y = 0;
       }
       const mm = mats[i];
       for (const x of mm) x.opacity = 1 - f;
       glowMats[i].opacity = 0.55 * (1 - f);
+    }
+
+    // result badge: pop in as soon as dice land on their rolled faces (TUMBLE_T), stay crisp through the 1s hold, fade with dice
+    const badge = badgeRef.current;
+    if (badge) {
+      const showBadge = off || a >= TUMBLE_T;
+      badge.visible = showBadge;
+      if (showBadge) {
+        const pop = off ? 1 : easeOut(clamp01((a - TUMBLE_T) / BADGE_POP_S));
+        const k = (0.65 + 0.35 * pop) * (1 - 0.3 * f);
+        badge.scale.set(BADGE_WORLD_W * k, BADGE_WORLD_H * k, 1);
+        badgeMat.opacity = 1 - f;
+      } else {
+        badgeMat.opacity = 0;
+      }
     }
   });
 
@@ -286,6 +436,15 @@ function DiceRun({ values }: { values: [number, number] }) {
           </group>
         </group>
       ))}
+      {/* crisp floating result, placed north (-Z) of the dice so it sits cleanly above them from the top-down camera */}
+      <sprite
+        ref={badgeRef}
+        position={[0, HOVER_Y + 0.6, CENTRE_Z - 2.35]}
+        scale={[BADGE_WORLD_W, BADGE_WORLD_H, 1]}
+        material={badgeMat}
+        renderOrder={1001}
+        visible={false}
+      />
     </group>
   );
 }

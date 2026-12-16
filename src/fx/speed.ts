@@ -153,3 +153,15 @@ export function hopSeconds(_human: boolean): number {
   const m = speedMultiplier();
   return m === 0 ? OFF_HOP_S : BASE_HOP_S / m;
 }
+
+/** Base seconds for the dice toss + two bounces to settle on their rolled faces. */
+export const DICE_SETTLE_BASE_S = 1.65;
+/** Real seconds to hold and display the settled dice result before the piece begins moving. */
+export const DICE_READ_HOLD_S = 1.0;
+
+/** Total real-time delay (seconds) from roll start until the hero piece starts hopping. */
+export function dicePreMoveDelay(): number {
+  const mult = speedMultiplier();
+  if (mult === 0) return 0.55; // FX off: brief pause so rolled dice can still be read
+  return DICE_SETTLE_BASE_S / mult + DICE_READ_HOLD_S;
+}

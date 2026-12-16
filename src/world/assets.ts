@@ -259,7 +259,7 @@ export type LabelLine = { text: string; size: number; color: string; wrap?: bool
 
 const LABEL_FONT = "Cinzel";
 const labelCanvases = new Map<string, { c: HTMLCanvasElement; lines: LabelLine[] }>();
-/** Max cached info-card labels (each is a 512x256 canvas + GPU texture); oldest entries are disposed beyond this. */
+/** Max cached info-card labels (each is a 1024x512 canvas + GPU texture); oldest entries are disposed beyond this. */
 const LABEL_CACHE_LIMIT = 16;
 
 function fontStr(size: number, weight = 700): string {
@@ -320,20 +320,28 @@ function drawLabel(c: HTMLCanvasElement, lines: LabelLine[]) {
   const g = c.getContext("2d")!;
   const W = c.width;
   const H = c.height;
+  const sc = W / 512;
   g.clearRect(0, 0, W, H);
-  // dark parchment-ink plate with a thin gold hairline
-  roundRect(g, 5, 5, W - 10, H - 10, 26);
-  g.fillStyle = "rgba(20,14,9,0.74)";
+  // dark parchment-ink plate with a crisp gold border and an inner hairline
+  const pad = 5 * sc;
+  const rad = 26 * sc;
+  roundRect(g, pad, pad, W - 2 * pad, H - 2 * pad, rad);
+  g.fillStyle = "rgba(15,10,6,0.92)";
   g.fill();
-  g.lineWidth = 3;
-  g.strokeStyle = "rgba(201,162,39,0.85)";
+  g.lineWidth = 3 * sc;
+  g.strokeStyle = "rgba(224,182,62,0.95)";
+  g.stroke();
+  const inset = pad + 5 * sc;
+  roundRect(g, inset, inset, W - 2 * inset, H - 2 * inset, Math.max(0, rad - 5 * sc));
+  g.lineWidth = Math.max(1, 1 * sc);
+  g.strokeStyle = "rgba(224,182,62,0.42)";
   g.stroke();
 
-  const maxW = W - 64;
+  const maxW = W - 64 * sc;
   let rows = layoutRows(g, lines, maxW);
   const lineH = (r: { size: number }) => r.size * 1.12;
   // keep the block inside the canvas height
-  while (rows.reduce((h, r) => h + lineH(r), 0) > H - 24 && rows.some((r) => r.size > 18)) {
+  while (rows.reduce((h, r) => h + lineH(r), 0) > H - 24 * sc && rows.some((r) => r.size > 18)) {
     rows = rows.map((r) => ({ ...r, size: Math.max(18, r.size - 2) }));
   }
   const total = rows.reduce((h, r) => h + lineH(r), 0);
@@ -344,9 +352,9 @@ function drawLabel(c: HTMLCanvasElement, lines: LabelLine[]) {
     g.font = fontStr(r.size);
     const cy = y + lineH(r) / 2 - r.size / 2;
     g.shadowColor = "rgba(0,0,0,0.9)";
-    g.shadowBlur = 5;
+    g.shadowBlur = 5 * sc;
     g.lineJoin = "round";
-    g.lineWidth = Math.max(3, r.size / 7);
+    g.lineWidth = Math.max(3 * sc, r.size / 7);
     g.strokeStyle = "rgba(10,7,4,0.95)";
     g.strokeText(r.text, W / 2, cy);
     g.shadowBlur = 0;
@@ -378,7 +386,9 @@ export function labelTexture(key: string, w: number, h: number, lines: LabelLine
   const c = canvas(w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 16;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
   texCache.set(key, t);
   labelCanvases.set(key, { c, lines });
   drawLabel(c, lines);
