@@ -616,3 +616,19 @@
     border-radius: 10px !important;
   }
 }
+
+/* Điện thoại rất hẹp (≤ 360px, dọc): 7 nút công cụ rộng 34-40px + khe 6px lấn sang nút toàn màn hình 44px ở góc trái
+   (nút đầu tiên "Xem sân giữa" bị che). Thu nhỏ khe và nút một chút để hàng công cụ bắt đầu sau x = 56px. */
+@media (orientation: portrait) and (max-width: 360px) {
+  .app .hud-tools {
+    gap: 3px;
+  }
+  .app .hud-tools .mute-btn,
+  .app .hud-tools .emote-dock.in-tools .emote-toggle,
+  .app .hud-tools .emote-toggle {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+}

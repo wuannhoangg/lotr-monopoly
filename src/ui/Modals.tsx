@@ -489,21 +489,24 @@ function TradeModalInner({
                 {tileChecks(partner.id, tilesTo, setTilesTo)}
               </div>
             </div>
-            <div className="btn-row" style={{ marginTop: 10 }}>
-              <button
-                className="primary"
-                disabled={!canSubmit || !isMyTurn}
-                onClick={() => {
-                  dispatch({ type: "proposeTrade", offer });
-                  onClose();
-                }}
-              >
-                {S.trade.propose}
-              </button>
-              <button onClick={onClose}>{S.trade.cancel}</button>
-            </div>
           </>
         )}
+        {/* Nút Hủy luôn có, kể cả khi chưa chọn đối tác (trước đây chỉ chạm ra ngoài mới đóng được) */}
+        <div className="btn-row" style={{ marginTop: 10 }}>
+          {partner && (
+            <button
+              className="primary"
+              disabled={!canSubmit || !isMyTurn}
+              onClick={() => {
+                dispatch({ type: "proposeTrade", offer });
+                onClose();
+              }}
+            >
+              {S.trade.propose}
+            </button>
+          )}
+          <button onClick={onClose}>{S.trade.cancel}</button>
+        </div>
       </div>
     </div>
   );

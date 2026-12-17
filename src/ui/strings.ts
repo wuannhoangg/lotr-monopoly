@@ -90,8 +90,9 @@ export const S = {
     ai: "AI",
     pickRaceFor: (name: string) => `Chọn chủng tộc cho ${name}`,
     defaultHumanName: "Lữ khách",
+    // Tên AI theo màu quân (ghế 1..5: xanh dương, vàng, tím, lục lam, hồng)
     defaultAiName: (n: number) =>
-      n === 1 ? "AI·Tiểu Lam" : n === 2 ? "AI·Tiểu Hoàng" : n === 3 ? "AI·Tiểu Tím" : `AI·Chiến binh ${n}`,
+      ["AI·Tiểu Lam", "AI·Tiểu Hoàng", "AI·Tiểu Tím", "AI·Tiểu Thanh", "AI·Tiểu Hồng"][n - 1] ?? `AI·Tiểu ${n}`,
     start: "Khởi hành",
     racesHeading: "Chủng tộc",
     changeRace: "Đổi chủng tộc",

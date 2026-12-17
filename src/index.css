@@ -162,6 +162,12 @@ button,
   right: -4px;
   transform: scale(-1, -1);
 }
+/* Hộp thoại cuộn được (overflow-y: auto): hai góc dưới nhô -4px ra ngoài làm nội dung "cao hơn" 4px nên trình duyệt máy tính
+   (thanh cuộn cổ điển) hiện thanh cuộn dù nội dung vừa khít. Cho góc dưới nằm sát mép trong hộp thoại. */
+.modal .orn-bl,
+.modal .orn-br {
+  bottom: 0;
+}
 .oak .orn,
 .panel.oak .orn {
   color: var(--gold-lt);
@@ -307,6 +313,40 @@ button,
   white-space: nowrap;
   padding: 8px 18px;
   border-radius: 40px;
+}
+/* Cỡ trung (máy tính bảng, cửa sổ trình duyệt hẹp, 681-1100px, cao >= 600px): thanh lượt đặt giữa rộng ~440px chạy
+   dưới hàng 7 nút công cụ (~314px bên phải) nên chữ "Lượt của …" bị nút đè. Đặt thanh lượt vào khoảng trống giữa cột
+   người chơi và hàng công cụ (căn giữa trong khoảng đó). Điện thoại ngang (cao < 600px) có luật riêng ở phone.css. */
+@media (min-width: 681px) and (max-width: 1100px) and (min-height: 600px) {
+  .hud-top {
+    left: 96px;
+    right: 288px;
+    transform: none;
+    width: fit-content;
+    max-width: calc(100vw - 96px - 288px);
+    margin: 0 auto;
+    justify-content: center;
+    overflow: hidden;
+    gap: 10px;
+  }
+  .app .hud-tools {
+    gap: 4px;
+  }
+  .app .hud-tools .mute-btn,
+  .app .hud-tools .emote-toggle {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+/* Dọc và hẹp (≤ 900px): bỏ vị trí/xúc xắc/Nhẫn khỏi thanh lượt (đã có ở biên niên sử và dải bên dưới) cho vừa chỗ */
+@media (min-width: 681px) and (max-width: 900px) and (orientation: portrait) {
+  .hud-top .dice-info,
+  .hud-top .ring-chip,
+  .hud-top .hud-loc {
+    display: none;
+  }
 }
 .hud-top b {
   color: #7a4f10;
@@ -868,6 +908,12 @@ button.primary:disabled,
 .manage-actions button {
   padding: 3px 9px;
   font-size: 12px;
+  min-height: 30px;
+}
+@media (pointer: coarse) {
+  .manage-actions button {
+    min-height: 38px;
+  }
 }
 
 /* ---------- Giao dịch ---------- */
@@ -1311,6 +1357,12 @@ button.primary:disabled,
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+@media (pointer: coarse) {
+  .wu-dock-btn {
+    width: 38px;
+    height: 38px;
+  }
 }
 .wu-dock-body {
   flex: 1 1 auto;
@@ -1940,6 +1992,13 @@ button.primary:disabled,
   padding: 3px 9px;
   font-size: 12px;
   min-width: 46px;
+}
+/* Cảm ứng: nút Đồn trú/Đạo quân và +1/+5 trước đây chỉ cao 23-25px */
+@media (pointer: coarse) {
+  .wu-seg button,
+  .wu-recruit-btns button {
+    min-height: 36px;
+  }
 }
 
 /* ---------- Anh hùng (dock) ---------- */

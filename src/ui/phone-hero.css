@@ -236,3 +236,20 @@
     padding-top: 4px;
   }
 }
+
+/* Điện thoại dọc thấp (≤ 700px, vd 320x568): bảng Anh hùng/Thành trì chỉ còn ~80px vì phải nằm giữa dải người chơi
+   và dải đồng hồ, lại còn bị Biên niên sử chen vào. Khi một bảng đang mở: ẩn đồng hồ + Biên niên sử, cho bảng đi lên
+   đè dải người chơi (đóng bảng là dải hiện lại) và kéo dài tới ngay trên thanh hành động. */
+@media (orientation: portrait) and (max-width: 680px) and (max-height: 700px) {
+  .app:has(.wu-rail.has-dock) .game-clock-row {
+    display: none;
+  }
+  .app .wu-rail.has-dock {
+    top: calc(112px + var(--sat));
+    max-height: calc(100dvh - 112px - 196px - var(--sat) - var(--sab));
+    z-index: 12;
+  }
+  .app .wu-rail.has-dock > .log-panel {
+    display: none;
+  }
+}

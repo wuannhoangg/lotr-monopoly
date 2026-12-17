@@ -20,7 +20,8 @@
   width: min(92vw, 460px);
   max-width: min(92vw, 460px);
   max-height: 90vh;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   margin: 0;
   padding: 24px 22px 18px;
   text-align: center;
