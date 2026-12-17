@@ -72,35 +72,48 @@ export function castleOffset(index: number): { dx: number; dz: number } {
   return houseOffset(index, 0, 1);
 }
 
-/** Piece slot offset (0-3) from the cell centre. Row cells: two slots on the outward half of the card and two near
- *  the centre line. Column cells: a 2x2 grid on the card's picture strip (its -x side), clear of the text. */
+/** Piece slot offset (0-5) from the cell centre. Six slots keep up to six pieces on one tile clear of the printed
+ *  card text. Row cards print the text plate on their +z half, so the 3+3 staggered grid sits on the -z picture
+ *  area. Corner and column cards keep text on their +x side, so they use a 2x3 grid on the -x picture strip.
+ *  The lower scale when several pieces share a tile (Piece.tsx `crowdScale`) keeps their base discs apart. */
 export function pieceSlotOffset(index: number, slot: number): { dx: number; dz: number } {
   const s = cellSize(index);
-  const o = outward(index);
-  const k = ((slot % 4) + 4) % 4;
-  if (s.kind === "column") {
-    // Column cards print the picture strip (about 1.4 wide) on their -x side and the name/price on the +x side, on
-    // both columns. Pieces stand on the picture strip, in a 2x2 grid, so they sit ON the card and never hide text.
-    const cx = -CORNER_W / 2 + 0.72;
-    const pts = [
-      [cx - 0.27, -0.42],
-      [cx - 0.27, 0.42],
-      [cx + 0.27, -0.42],
-      [cx + 0.27, 0.42],
+  const k = ((slot % 6) + 6) % 6;
+  if (s.kind === "row") {
+    // Row cards (3.0 x 3.3): two staggered rows of three, all on the picture half (z <= +0.07 is text-free).
+    // Slots start at opposite corners so two pieces on a tile stand well apart.
+    const slots: readonly [number, number][] = [
+      [-1.025, -1.16],
+      [1.025, -0.4],
+      [0.615, -1.16],
+      [-0.615, -0.4],
+      [-0.205, -1.16],
+      [0.205, -0.4],
     ];
-    return { dx: pts[k][0], dz: pts[k][1] };
+    const [dx, dz] = slots[k];
+    return { dx, dz };
   }
-  const out = o.z || 1;
-  const pts = [
-    [-1.0, out * 0.45],
-    [1.0, out * 0.45],
-    [-1.0, -out * 0.05],
-    [1.0, -out * 0.05],
+  if (s.kind === "corner") {
+    // Corner cards (4.5 x 3.3): 2 columns x 3 rows on the -x picture strip (x in [-2.18, -0.30]).
+    const col = k % 2;
+    const row = Math.floor(k / 2);
+    return { dx: col === 0 ? -1.72 : -0.78, dz: -1.05 + row * 1.05 };
+  }
+  // Column cards (4.5 deep x 1.72 long): 2 columns x 3 rows on the -x picture strip, inside the legacy ±0.42
+  // bounds while adding a middle row for the fifth and sixth piece.
+  const slots: readonly [number, number][] = [
+    [-1.72, -0.4],
+    [-1.16, 0.4],
+    [-1.16, -0.4],
+    [-1.72, 0.4],
+    [-1.72, 0],
+    [-1.16, 0],
   ];
-  return { dx: pts[k][0], dz: pts[k][1] };
+  const [dx, dz] = slots[k];
+  return { dx, dz };
 }
 
-/** Piece anchor on cell `index` for slot 0-3 (world position on the board surface). */
+/** Piece anchor on cell `index` for slot 0-5 (world position on the board surface). */
 export function tileAnchor(index: number, slot = 0): THREE.Vector3 {
   const c = tileCenter(index);
   const o = pieceSlotOffset(index, slot);

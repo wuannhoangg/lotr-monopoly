@@ -2,10 +2,12 @@
 // distant mountains, ground mist, fireflies, the board, pieces, dice and camera, with light postprocessing.
 import { Canvas } from "@react-three/fiber";
 import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
+import { useMemo } from "react";
 import * as THREE from "three";
 import type { GameState } from "../game/types";
 import { Board } from "./Board";
-import { Piece } from "./Piece";
+import { Piece, PIECE_SCALE } from "./Piece";
+import { pieceSlotOffset } from "./positions";
 import { Dice } from "./Dice";
 import { NazgulToken } from "./NazgulToken";
 import { CameraRig } from "./CameraRig";
@@ -32,10 +34,39 @@ function preloadGameModels(): void {
   preloadYardDecor();
 }
 
+/** Per-tile scale multiplier (< 1) when pieces share a cell, so their base discs do not overlap. */
+function pieceCrowdScales(game: GameState): Map<number, number> {
+  const slotsByTile = new Map<number, number[]>();
+  for (const p of game.players) {
+    const list = slotsByTile.get(p.position) ?? [];
+    list.push(p.id);
+    slotsByTile.set(p.position, list);
+  }
+  const scales = new Map<number, number>();
+  for (const [tile, slots] of slotsByTile) {
+    if (slots.length < 2) {
+      scales.set(tile, 1);
+      continue;
+    }
+    let minDist = Infinity;
+    for (let i = 0; i < slots.length; i++) {
+      const a = pieceSlotOffset(tile, slots[i]);
+      for (let j = i + 1; j < slots.length; j++) {
+        const b = pieceSlotOffset(tile, slots[j]);
+        minDist = Math.min(minDist, Math.hypot(a.dx - b.dx, a.dz - b.dz));
+      }
+    }
+    // The base disc has radius 0.5 in piece space, so at root scale S its diameter is S.
+    scales.set(tile, Math.min(1, (minDist * 0.96) / PIECE_SCALE));
+  }
+  return scales;
+}
+
 export function Scene({ game, pieces }: { game: GameState; pieces: number[] }) {
   preloadGameModels();
   // quality presets (see src/world/quality.tsx): pixel ratio, shadows, bloom and MSAA follow the level
   const { preset: q } = useQuality();
+  const crowdScales = useMemo(() => pieceCrowdScales(game), [game]);
   return (
     <Canvas
       shadows={q.shadows ? "soft" : false}
@@ -80,7 +111,13 @@ export function Scene({ game, pieces }: { game: GameState; pieces: number[] }) {
 
       <Board game={game} />
       {game.players.map((p) => (
-        <Piece key={p.id} player={p} slot={p.id} pieceId={pieces[p.id] ?? p.id} />
+        <Piece
+          key={p.id}
+          player={p}
+          slot={p.id}
+          pieceId={pieces[p.id] ?? p.id}
+          crowdScale={crowdScales.get(p.position) ?? 1}
+        />
       ))}
       <NazgulToken />
       <Dice dice={game.dice} />

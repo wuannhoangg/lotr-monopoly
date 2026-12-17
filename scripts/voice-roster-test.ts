@@ -56,10 +56,16 @@ function expectedPairs(roster: VoiceSeatInfo[]): string[] {
 
 console.log("voice roster");
 
-check("wire: voice flag and roster parse", () => {
+check("wire: voice flag and roster parse (seats 0..5 accepted)", () => {
   assert.deepEqual(parseVoiceWire(encodeVoice({ v: 1, t: "voice", on: true })), { v: 1, t: "voice", on: true });
   const r = { v: 1 as const, t: "voiceRoster" as const, seats: [{ seat: 0, peerId: "lotrmm1-ABCDE", voice: true }] };
   assert.deepEqual(parseVoiceWire(encodeVoice(r)), r);
+  const r6 = {
+    v: 1 as const,
+    t: "voiceRoster" as const,
+    seats: Array.from({ length: 6 }, (_, seat) => ({ seat, peerId: `p${seat}`, voice: true })),
+  };
+  assert.deepEqual(parseVoiceWire(encodeVoice(r6)), r6, "6 seats are part of the protocol");
 });
 
 check("wire: malformed messages are dropped (no throw)", () => {
@@ -71,7 +77,7 @@ check("wire: malformed messages are dropped (no throw)", () => {
     JSON.stringify({ v: 2, t: "voice", on: true }),
     JSON.stringify({ v: 1, t: "voice", on: "yes" }),
     JSON.stringify({ v: 1, t: "voiceRoster", seats: "x" }),
-    JSON.stringify({ v: 1, t: "voiceRoster", seats: [{ seat: 4, peerId: "a", voice: true }] }),
+    JSON.stringify({ v: 1, t: "voiceRoster", seats: [{ seat: 6, peerId: "a", voice: true }] }),
     JSON.stringify({ v: 1, t: "voiceRoster", seats: [{ seat: -1, peerId: "a", voice: true }] }),
     JSON.stringify({ v: 1, t: "voiceRoster", seats: [{ seat: 1.5, peerId: "a", voice: true }] }),
     JSON.stringify({ v: 1, t: "voiceRoster", seats: [{ seat: 1, peerId: "", voice: true }] }),
@@ -129,13 +135,24 @@ check("calls: the lower seat dials, the higher seat accepts (3 joined)", () => {
   assert.deepEqual(edgesOf(roster), ["0->1", "0->2", "1->2"]);
 });
 
-check("calls: exactly one call per joined pair, for every seat set and joined combination (4 seats, 2^4 x 2^4)", () => {
-  // every assignment of seats 0..3 to {absent, AI, human-without-id, human} and every joined flag
+check("calls: six joined players make 15 calls (full mesh), each peer dials higher seats", () => {
+  const roster: VoiceSeatInfo[] = Array.from({ length: 6 }, (_, seat) => ({ seat, peerId: `p${seat}`, voice: true }));
+  const edges = edgesOf(roster);
+  assert.equal(edges.length, 15, "6 players -> 6*5/2 = 15 calls");
+  assert.deepEqual(edges, expectedPairs(roster));
+  assert.equal(planCalls("p0", roster).callTo.length, 5);
+  assert.equal(planCalls("p5", roster).acceptFrom.length, 5);
+  assert.equal(planCalls("p2", roster).callTo.length, 3);
+  assert.equal(planCalls("p2", roster).acceptFrom.length, 2);
+});
+
+check("calls: exactly one call per joined pair, for every seat set and joined combination (6 seats, 4^6 x 2^6)", () => {
+  // every assignment of seats 0..5 to {absent, AI, human-without-id, human} and every joined flag
   const kinds = ["none", "ai", "noid", "human"] as const;
   let configs = 0;
-  for (let k = 0; k < 4 ** 4; k++) {
-    const pick = [0, 1, 2, 3].map((i) => kinds[Math.floor(k / 4 ** i) % 4]);
-    for (let j = 0; j < 2 ** 4; j++) {
+  for (let k = 0; k < 4 ** 6; k++) {
+    const pick = [0, 1, 2, 3, 4, 5].map((i) => kinds[Math.floor(k / 4 ** i) % 4]);
+    for (let j = 0; j < 2 ** 6; j++) {
       const roster: VoiceSeatInfo[] = [];
       pick.forEach((kind, seat) => {
         if (kind !== "human") return;

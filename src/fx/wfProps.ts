@@ -155,7 +155,7 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 /** Text pill (Vietnamese labels, damage numbers). World size 3.4 x 0.85 (4.4 x 1.1 when big). */
 export function labelSprite(text: string, color: string, big = false): THREE.Sprite {
   const { c, g } = canvas(512, 128);
-  const font = (px: number) => `700 ${px}px Cinzel, "Times New Roman", serif`;
+  const font = (px: number) => `700 ${px}px Alegreya SC, "Times New Roman", serif`;
   if (g) {
     let px = big ? 76 : 58;
     g.font = font(px);
@@ -284,7 +284,7 @@ export function sumDieSprite(color: string): WfDie {
     g.fillStyle = "#2b1d12";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.font = '700 70px Cinzel, "Times New Roman", serif';
+    g.font = '700 70px Alegreya SC, "Times New Roman", serif';
     g.fillText(String(v), 64, 66);
     tex.needsUpdate = true;
   };

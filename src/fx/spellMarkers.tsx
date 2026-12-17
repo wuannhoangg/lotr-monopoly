@@ -74,7 +74,7 @@ function zTexture(): THREE.CanvasTexture {
     c.height = 128;
     const g = c.getContext("2d");
     if (g) {
-      g.font = '700 100px Cinzel, "Times New Roman", serif';
+      g.font = '700 100px Alegreya SC, "Times New Roman", serif';
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillStyle = "#ffffff";

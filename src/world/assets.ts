@@ -253,11 +253,11 @@ export function engravingTexture(): THREE.CanvasTexture {
   });
 }
 
-// ---- Tile labels (canvas text, Cinzel) --------------------------------------------
+// ---- Tile labels (canvas text, Alegreya SC) --------------------------------------------
 
 export type LabelLine = { text: string; size: number; color: string; wrap?: boolean };
 
-const LABEL_FONT = "Cinzel";
+const LABEL_FONT = "Alegreya SC";
 const labelCanvases = new Map<string, { c: HTMLCanvasElement; lines: LabelLine[] }>();
 /** Max cached info-card labels (each is a 1024x512 canvas + GPU texture); oldest entries are disposed beyond this. */
 const LABEL_CACHE_LIMIT = 16;
@@ -366,7 +366,7 @@ function drawLabel(c: HTMLCanvasElement, lines: LabelLine[]) {
 
 /**
  * Canvas text texture for a tile label, cached by key in LRU order (bounded). Drawn immediately with whatever font
- * is available, then redrawn once the Cinzel subset needed for this text has loaded. Only one info card is on
+ * is available, then redrawn once the Alegreya SC subset needed for this text has loaded. Only one info card is on
  * screen at a time, so evicting the oldest entries and disposing their GPU texture keeps the texture count flat
  * across a long game (the key changes whenever owner/rent/mortgage changes).
  */

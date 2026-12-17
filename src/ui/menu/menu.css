@@ -511,12 +511,21 @@ button.danger:hover:not(:disabled) {
 /* ---------- sảnh chờ ---------- */
 .lobby {
   position: relative;
+  box-sizing: border-box;
   width: min(1060px, 100%);
+  max-width: 100%;
+  min-width: 0;
   padding: 16px 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   color: var(--text-light);
+}
+/* Dock chat/voice của sảnh nằm trong luồng bố cục (không nổi/fixed) để không che thẻ ghế */
+.lobby-dock {
+  position: static;
+  width: 100%;
+  min-width: 0;
 }
 .lobby-top {
   display: flex;
@@ -579,10 +588,18 @@ button.danger:hover:not(:disabled) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  min-width: 0;
+}
+/* Màn rộng: 6 ghế xếp 3 cột x 2 hàng; dưới ngưỡng này 2 cột x 3 hàng để thẻ đủ rộng */
+@media (min-width: 1000px) {
+  .seat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .seat-grid > div {
   display: flex;
   min-width: 0;
+  box-sizing: border-box;
 }
 .seat {
   flex: 1;
@@ -591,6 +608,8 @@ button.danger:hover:not(:disabled) {
   gap: 8px;
   padding: 11px 13px 12px;
   min-height: 0;
+  min-width: 0;
+  box-sizing: border-box;
   background: linear-gradient(180deg, rgba(12, 7, 3, 0.55), rgba(12, 7, 3, 0.35));
   border: 1px solid rgba(201, 162, 39, 0.45);
   border-radius: 8px;
@@ -1149,17 +1168,22 @@ button.danger:hover:not(:disabled) {
   }
   .seat-head {
     gap: 4px;
+    flex-wrap: wrap;
   }
   .seat-no,
   .seat-kind {
     font-size: 9px;
     letter-spacing: 0.5px;
   }
+  .seat-empty {
+    min-height: 0;
+  }
   .seat-kind {
     padding: 1px 5px;
   }
   .seat-head-right {
     gap: 3px;
+    flex-wrap: wrap;
   }
   .seat-body {
     gap: 6px;

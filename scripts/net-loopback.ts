@@ -407,10 +407,11 @@ await check("full game: 4 humans act from their own views, every tab converges",
 
 // ------------------------------------------------------------------ 3. lobby rules
 
-await check("lobby: full table refuses a fifth player; leave frees the seat; kick", async () => {
-  const { peers, net, code } = await table(3, 21);
-  const [h, , , c3] = peers;
-  const late = new Peer("late", 4);
+await check("lobby: 6 seats full refuses a seventh player; leave frees the seat; kick", async () => {
+  const { peers, net, code } = await table(5, 21);
+  const [h, , , , , c5] = peers;
+  assert.equal(h.view.seats?.length, 6, "host publishes 6 seats");
+  const late = new Peer("late", 6);
   tabStorage.clear(); // a new tab: no saved seat
   let lateErr = "";
   await NetClient.open({ view: late.viewFn, sink: late.sink, transport: recordingTransport(net, late), code, name: "Muộn", timing: FAST }).catch(
@@ -418,12 +419,12 @@ await check("lobby: full table refuses a fifth player; leave frees the seat; kic
   );
   assert.equal(lateErr, NET_TEXT.full);
 
-  // the third client leaves in the lobby: its seat opens again
-  await c3.client!.leave();
-  await waitFor(() => h.view.seats?.[3]?.kind === "open", 1000, "seat freed on leave");
+  // the sixth player leaves in the lobby: its seat opens again
+  await c5.client!.leave();
+  await waitFor(() => h.view.seats?.[5]?.kind === "open", 1000, "seat freed on leave");
 
-  // a newcomer takes the free seat, then the host kicks it
-  const newcomer = new Peer("newcomer", 3);
+  // a newcomer takes the free sixth seat, then the host kicks it
+  const newcomer = new Peer("newcomer", 5);
   newcomer.client = await NetClient.open({
     view: newcomer.viewFn,
     sink: newcomer.sink,
@@ -432,8 +433,9 @@ await check("lobby: full table refuses a fifth player; leave frees the seat; kic
     name: "Mới",
     timing: FAST,
   });
-  await waitFor(() => h.view.seats?.[3]?.kind === "human", 1000, "newcomer seated");
-  assert.equal(h.host!.kick(3), null);
+  await waitFor(() => h.view.seats?.[5]?.kind === "human", 1000, "newcomer seated");
+  assert.equal(newcomer.view.mySeat, 5, "newcomer takes seat 6 (index 5)");
+  assert.equal(h.host!.kick(5), null);
   await waitFor(() => newcomer.view.status === "closed", 1000, "kick closes the client");
   assert.equal(newcomer.view.error, NET_TEXT.kicked);
   await h.host!.close();
@@ -566,7 +568,7 @@ await check("phantom lobby: a guest whose hello never reaches the host is never 
   };
   await assert.rejects(
     NetClient.open({ view: viewFn, sink: ghost.sink, transport: mutedSendTransport(net), code, name: "Ma", timing: FAST }),
-    /Không vào được phòng|Không tìm thấy phòng/,
+    /Không vào được phòng|Không tìm thấy phòng|Không thiết lập được kết nối trực tiếp/,
   );
   assert.ok(!statuses.includes("lobby") && !statuses.includes("playing"), `phantom status seen: ${statuses.join(",")}`);
   assert.equal(hostPeer.view.seats?.[1]?.kind ?? "open", "open", "the host must not seat a guest it never heard from");

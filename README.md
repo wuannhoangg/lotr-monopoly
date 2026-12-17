@@ -4,7 +4,7 @@
 
 Trung Địa Tỷ Phú là trò chơi cờ tỷ phú chạy trên trình duyệt, lấy bối cảnh thế giới Chúa Tể của những Chiếc Nhẫn. Bàn cờ hình chữ nhật với 40 ô, mỗi ô là một tấm thẻ 2D có tên địa danh, hình minh họa và giá. Các vùng của Trung Địa như Xứ Shire, Rivendell, Moria, Rohan, Gondor, Mordor và Minas Tirith tạo thành 8 nhóm màu. Người chơi mua đất, xây công trình, chiêu mộ quân, dùng phép thuật và tranh giành Chiếc Nhẫn Duy Nhất.
 
-Giao diện và toàn bộ văn bản trong game dùng tiếng Việt. Ván đấu có 2 đến 4 người chơi; mỗi vị trí có thể do người thật hoặc AI điều khiển. Cũng có thể cho toàn bộ AI thi đấu để quan sát.
+Giao diện và toàn bộ văn bản trong game dùng tiếng Việt. Ván đấu có 2 đến 6 người chơi; mỗi vị trí có thể do người thật hoặc AI điều khiển. Cũng có thể cho toàn bộ AI thi đấu để quan sát.
 
 Luật chi tiết nằm trong [LUAT-CHOI.md](LUAT-CHOI.md), bản tóm tắt nằm trong [LUAT-CHOI-NHANH.md](LUAT-CHOI-NHANH.md).
 
@@ -79,7 +79,7 @@ Chế độ nhiều người chạy trực tiếp giữa các trình duyệt, kh
 - Người khác chọn **Tham gia phòng** rồi nhập mã, hoặc mở liên kết mời. Vào phòng có nút Hủy và Thử lại, tối đa 12 giây.
 - Sảnh có 4 chỗ. Chỗ trống có thể để cho AI. Chủ phòng bắt đầu ván khi có ít nhất 2 người và mọi người thật đã sẵn sàng.
 - **Chat chữ** trong sảnh và trong ván (tối đa 300 ký tự, có câu nhắn nhanh, lịch sử 100 tin được giữ khi tải lại trang).
-- **Voice chat** là tùy chọn: bấm "Vào voice" mới xin quyền micro. Gọi trực tiếp giữa người chơi (WebRTC), tối đa 4 người; có tắt mic, tắt nghe, âm lượng từng người, giữ phím V để nói và đèn báo người đang nói. Người không có micro vẫn nghe được ("Chỉ nghe"). Địa chỉ IP của bạn có thể bị người trong phòng thấy.
+- **Voice chat** là tùy chọn: bấm "Vào voice" mới xin quyền micro. Gọi trực tiếp giữa người chơi (WebRTC), tối đa 6 người; có tắt mic, tắt nghe, âm lượng từng người, giữ phím V để nói và đèn báo người đang nói. Người không có micro vẫn nghe được ("Chỉ nghe"). Địa chỉ IP của bạn có thể bị người trong phòng thấy.
 - Kết nối: WebRTC qua thư viện PeerJS. Dịch vụ môi giới công cộng `0.peerjs.com` chỉ giúp hai trình duyệt tìm thấy nhau; dữ liệu ván và voice đi trực tiếp giữa các máy. Có thể chuyển sang Trystero (Nostr) bằng `?net=trystero`, khi đó voice không dùng được.
 - Tải lại trang: chủ phòng tải lại sẽ khôi phục đúng phòng và ván; khách tải lại sẽ vào lại đúng ghế. Khách mất kết nối quá khoảng 40 giây thì ghế chuyển cho AI. Chủ phòng đóng tab thì phòng đóng.
 - Không có máy chủ TURN mặc định, nên mạng có NAT chặt hoặc tường lửa nghiêm ngặt có thể không kết nối được (cả game lẫn voice). Có tùy chọn TURN qua biến môi trường lúc build (xem `.github/workflows/deploy.yml`), nhưng các biến này được đưa vào mã JavaScript công khai.

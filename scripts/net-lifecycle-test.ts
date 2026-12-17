@@ -12,13 +12,15 @@ import {
   startPageLifecycle,
   type LifecycleEnv,
 } from "../src/net/lifecycle";
-import { HOST_AWAY_NOTICE_MS, AWAY_MAX_MS, DEFAULT_TIMING, type GameSink, type NetTiming } from "../src/net/session";
+import { HOST_AWAY_NOTICE_MS, AWAY_MAX_MS, DEFAULT_TIMING, loadHostSnapshot, saveHostSnapshot, type GameSink, type HostSnapshot, type NetTiming } from "../src/net/session";
 import { parseClientMsg, parseHostMsg } from "../src/net/protocol";
 import { LoopbackNetwork, createLoopbackTransport } from "../src/net/transports/loopback";
-import { NetHost } from "../src/net/host";
+import { NetHost, safeAiStep } from "../src/net/host";
 import { NetClient } from "../src/net/client";
 import { NET_TEXT } from "../src/net/text";
 import type { LobbyView } from "../src/net/lobbyTypes";
+import type { GameState } from "../src/game/types";
+import { DEFAULT_RULES } from "../src/game/rules";
 
 let passed = 0;
 const failed: string[] = [];
@@ -218,6 +220,28 @@ await check("protocol: hostAway, hostBack, guestAway, guestBack are accepted; ot
   assert.equal(parseClientMsg(JSON.stringify({ v: 2, t: "guestAway" })), null, "the version is checked");
 });
 
+await check("host snapshot: an old 4-seat save is dropped silently; a 6-seat save loads", () => {
+  const bag = new Map<string, string>();
+  const g = globalThis as unknown as { sessionStorage?: unknown };
+  const prev = g.sessionStorage;
+  g.sessionStorage = {
+    getItem: (k: string) => bag.get(k) ?? null,
+    setItem: (k: string, v: string) => void bag.set(k, v),
+    removeItem: (k: string) => void bag.delete(k),
+  };
+  try {
+    const seat = (i: number) => ({ kind: i === 0 ? "human" : "open", name: `Ghế ${i + 1}`, race: i % 5, ready: i === 0, token: null });
+    const old = { v: 1, code: "K7QX2", hostName: "Chủ", difficulty: 1, seats: [0, 1, 2, 3].map(seat), started: false, gameSeats: [], rev: 0, game: null };
+    saveHostSnapshot(old as unknown as HostSnapshot);
+    assert.equal(loadHostSnapshot(), undefined, "old 4-seat snapshot is ignored");
+    const six = { ...old, seats: [0, 1, 2, 3, 4, 5].map(seat) };
+    saveHostSnapshot(six as unknown as HostSnapshot);
+    assert.equal(loadHostSnapshot()?.seats.length, 6);
+  } finally {
+    g.sessionStorage = prev;
+  }
+});
+
 // ------------------------------------------------------------------ loopback: host and guest away flow
 
 /** Timing for the loopback checks: the host sends no pings (pingMs large), silence and the windows are short. */
@@ -324,6 +348,151 @@ await check("loopback: a guest that said guestAway is listed as away on the host
   assert.equal(host.active, true);
   await host.close();
   await client.leave();
+});
+
+await check("loopback: 6-seat room fills 6 seats, refuses the 7th, frees the 6th on leave, and starts 6 players", async () => {
+  const net = new LoopbackNetwork();
+  const code = "M6Q7X";
+  const t = timing({ aiDelayMs: 60_000 });
+  let game: GameState | null = null;
+  const sink: GameSink = {
+    setMode: () => {},
+    start: (g) => {
+      game = g;
+    },
+    apply: (g) => {
+      game = g;
+    },
+    fxBusy: () => false,
+    setDispatch: () => {},
+    reset: () => {
+      game = null;
+    },
+  };
+  const hostView: Partial<LobbyView> = {};
+  const host = await NetHost.open({
+    view: (p) => {
+      Object.assign(hostView, p);
+    },
+    sink,
+    transport: createLoopbackTransport(net),
+    name: "Chủ",
+    timing: t,
+    code,
+  });
+  assert.equal(hostView.seats?.length, 6, "host publishes 6 seats");
+  const guestViews: Partial<LobbyView>[] = [];
+  const guestGames: Array<() => GameState | null> = [];
+  const active: NetClient[] = [];
+  for (let i = 1; i <= 5; i++) {
+    const view: Partial<LobbyView> = {};
+    let g: GameState | null = null;
+    const c = await NetClient.open({
+      view: (p) => {
+        Object.assign(view, p);
+      },
+      sink: {
+        setMode: () => {},
+        start: (s) => {
+          g = s;
+        },
+        apply: (s) => {
+          g = s;
+        },
+        fxBusy: () => false,
+        setDispatch: () => {},
+        reset: () => {
+          g = null;
+        },
+      },
+      transport: createLoopbackTransport(net),
+      code,
+      name: `Bạn ${i}`,
+      timing: t,
+    });
+    guestViews.push(view);
+    guestGames.push(() => g);
+    active.push(c);
+  }
+  assert.equal(guestViews[4].mySeat, 5, "sixth player sits in seat index 5");
+  const filledRaces = (hostView.seats ?? []).map((s) => s.race);
+  assert.deepEqual([...new Set(filledRaces)].sort(), [0, 1, 2, 3, 4], "6 filled seats use all 5 races with one duplicate");
+  assert.equal(host.setOwn({ race: 1 }), null, "duplicate race is allowed once all 5 races are taken");
+  assert.equal(host.setOwn({ race: 0 }), null);
+
+  let fullErr = "";
+  await NetClient.open({
+    view: () => {},
+    sink: {
+      setMode: () => {},
+      start: () => {},
+      apply: () => {},
+      fxBusy: () => false,
+      setDispatch: () => {},
+      reset: () => {},
+    },
+    transport: createLoopbackTransport(net),
+    code,
+    name: "Thứ bảy",
+    timing: t,
+  }).catch((e: Error) => {
+    fullErr = e.message;
+  });
+  assert.equal(fullErr, NET_TEXT.full, "a 7th player is refused");
+
+  // seat 6 (index 5) leaves in the lobby, a newcomer takes it back
+  await active[4].leave();
+  await waitFor(() => hostView.seats?.[5]?.kind === "open", 1_000, "seat 6 freed on leave");
+  const newView: Partial<LobbyView> = {};
+  let newGame: GameState | null = null;
+  const newcomer = await NetClient.open({
+    view: (p) => {
+      Object.assign(newView, p);
+    },
+    sink: {
+      setMode: () => {},
+      start: (s) => {
+        newGame = s;
+      },
+      apply: (s) => {
+        newGame = s;
+      },
+      fxBusy: () => false,
+      setDispatch: () => {},
+      reset: () => {
+        newGame = null;
+      },
+    },
+    transport: createLoopbackTransport(net),
+    code,
+    name: "Mới",
+    timing: t,
+  });
+  assert.equal(newView.mySeat, 5, "newcomer takes seat 6 (index 5)");
+  const clients = [...active.slice(0, 4), newcomer];
+  const games = [...guestGames.slice(0, 4), () => newGame];
+  assert.equal(host.setRules({ ...DEFAULT_RULES, teams: true }), null, "6-player room accepts the teams rule");
+  for (const c of clients) c.setSeat({ ready: true });
+  await waitFor(() => (hostView.seats ?? []).every((s) => s.kind !== "human" || s.ready), 1_000, "all 6 humans ready");
+  assert.equal(host.start(), null, "start with 6 players");
+  await waitFor(() => game !== null && games.every((f) => f() !== null), 1_000, "start state on every tab");
+  assert.equal(game!.players.length, 6, "engine created 6 players");
+  assert.deepEqual(game!.teams, [0, 1, 1, 0, 0, 1], "6-player teams are 3 đấu 3");
+  assert.equal(game!.rules?.teams, true);
+  assert.deepEqual(
+    game!.players.map((p) => p.id),
+    [0, 1, 2, 3, 4, 5],
+  );
+  assert.ok(game!.players.every((p) => !p.isAI), "all 6 seats are human");
+
+  const before = games.map((f) => JSON.stringify(f()!));
+  const action = safeAiStep(game!);
+  assert.ok(action, "host has a safe action");
+  host.submit(action!);
+  await waitFor(() => games.every((f, i) => JSON.stringify(f()!) !== before[i]), 1_500, "state sync after the host action");
+
+  await host.close();
+  await Promise.all(clients.map((c) => c.leave().catch(() => {})));
 });
 
 // ------------------------------------------------------------------ report

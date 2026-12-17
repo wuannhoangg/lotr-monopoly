@@ -190,6 +190,14 @@ export const CARD_BUFF_ROUNDS = 3;
 
 /** World events last this many rounds */
 export const WORLD_EVENT_ROUNDS = 3;
+/** Quick-play-only world event: extra gold added to every pass-Go salary. */
+export const WORLD_FESTIVAL_GO_BONUS = 100;
+/** Quick-play-only world event: event-specific durations; old events use WORLD_EVENT_ROUNDS. */
+export const WORLD_EVENT_ROUNDS_BY_ID = {
+  festival: WORLD_EVENT_ROUNDS,
+  shield: WORLD_EVENT_ROUNDS,
+  eruption: 1,
+} as const;
 /** winter: movement dice step delta and rent multiplier */
 export const WORLD_WINTER_STEP_DELTA = -1;
 export const WORLD_WINTER_RENT_MULT = 0.8;

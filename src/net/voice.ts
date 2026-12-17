@@ -1,4 +1,4 @@
-// Voice chat engine: microphone, PeerJS media calls (full mesh, at most 4 seats), remote audio, speaking
+// Voice chat engine: microphone, PeerJS media calls (full mesh, up to 6 seats = 15 calls, 5 per peer), remote audio, speaking
 // meters, push-to-talk, deafen, and cleanup. The roster rules are in voiceRoster.ts (pure, tested in node).
 // The UI reads voiceStore.ts and calls the exported actions. See DESIGN-MULTIPLAYER.md, voice section.
 //

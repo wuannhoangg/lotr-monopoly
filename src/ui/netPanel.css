@@ -6,14 +6,18 @@
 
 /* ---------- Sảnh: khung chat và khung voice cạnh nhau ---------- */
 .net-lobby {
+  position: static;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
   gap: 10px;
+  width: 100%;
   min-width: 0;
+  box-sizing: border-box;
 }
 .net-lobby .chat-box-lobby,
 .net-lobby .voice-box-lobby {
   height: 214px; /* the lobby still fits a 810 px screen; the voice list shows three rows without scrolling */
+  min-width: 0;
   box-sizing: border-box;
 }
 @media (max-width: 899px) {

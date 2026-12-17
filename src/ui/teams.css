@@ -1,0 +1,62 @@
+.team-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--team, var(--gold));
+  border-radius: 8px;
+  color: var(--team, var(--gold));
+  background: color-mix(in srgb, var(--team, var(--gold)) 14%, transparent);
+  font-family: var(--font-head);
+  font-size: 9px;
+  line-height: 15px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.player-card.has-team {
+  border-left: 5px solid var(--team, var(--gold));
+}
+.player-card.has-team.mini .avatar {
+  box-shadow: 0 0 0 2px var(--team, var(--gold));
+}
+.go-team-banner {
+  margin: 4px 0 0;
+  font-family: var(--font-head);
+  letter-spacing: 1px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) and (max-height: 400px) {
+  .team-chip {
+    margin-left: 3px;
+    padding: 0 4px;
+    font-size: 7px;
+    line-height: 12px;
+  }
+}
+
+.player-rank {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--gold-dk);
+  border-radius: 8px;
+  background: rgba(168, 118, 10, 0.14);
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-size: 10px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+@media (max-height: 450px) {
+  .player-rank { font-size: 8px; line-height: 12px; padding: 0 4px; margin-left: 4px; }
+}
+
+/* Hộp kết thúc ván: hoạ tiết góc làm tràn 4px, tránh thanh cuộn ngang vô nghĩa */
+.panel.modal.gameover {
+  overflow-x: hidden;
+}
+.panel.modal.gameover h2,
+.panel.modal.gameover .go-stat span {
+  overflow-wrap: anywhere;
+}

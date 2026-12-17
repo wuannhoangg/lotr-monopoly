@@ -110,8 +110,8 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.closePath();
 }
 
-const NAME_FONT = (px: number) => `700 ${px}px "Crimson Text", Georgia, "Times New Roman", serif`;
-const PRICE_FONT = (px: number) => `700 ${px}px Cinzel, Georgia, serif`;
+const NAME_FONT = (px: number) => `700 ${px}px "Alegreya Sans", Georgia, "Times New Roman", serif`;
+const PRICE_FONT = (px: number) => `700 ${px}px Alegreya SC, Georgia, serif`;
 
 /** Largest name size in [minPx, maxPx] that fits on one line, or on two balanced lines, inside maxW x maxH. */
 function fitName(g: CanvasRenderingContext2D, text: string, maxW: number, maxH: number, minPx: number, maxPx: number) {

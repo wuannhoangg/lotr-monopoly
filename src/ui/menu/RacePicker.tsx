@@ -16,10 +16,12 @@ export function RacePicker({
   disabled?: boolean;
   compact?: boolean;
 }) {
+  // Chỉ khoá chủng tộc đã có người lấy khi vẫn còn loại trống; hết cả 5 loại (6 người) thì cho trùng.
+  const hasFreeRace = PIECE_INFO.some((_, i) => !taken.includes(i));
   return (
     <div className={"race-grid" + (compact ? " compact" : "")} role="radiogroup" aria-label="Chủng tộc">
       {PIECE_INFO.map((info, i) => {
-        const isTaken = taken.includes(i) && i !== value;
+        const isTaken = hasFreeRace && taken.includes(i) && i !== value;
         const passive = RACE_PASSIVE[i];
         return (
           <button

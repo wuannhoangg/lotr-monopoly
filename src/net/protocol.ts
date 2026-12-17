@@ -2,12 +2,15 @@
 // See DESIGN-MULTIPLAYER.md section 5. Guards are hand-written (no schema dependency).
 import type { Action, AiDifficulty, PersonalityId, Stance, Tactic, SpellId, TradeOffer } from "../game/types";
 import type { GameState } from "../game/types";
+import { isEmoteId } from "./emotes";
+import type { GameRules } from "../game/rules";
+import { MAX_PLAYERS } from "../game/limits";
 
 export const PROTOCOL_VERSION = 1;
 export const MAX_MESSAGE_BYTES = 512 * 1024;
 export const MAX_MESSAGES_PER_SECOND = 20;
 /** Seats at the table (also the maximum number of players) */
-export const SEAT_COUNT = 4;
+export const SEAT_COUNT = MAX_PLAYERS;
 
 export type SeatKind = "human" | "ai" | "open";
 
@@ -31,6 +34,8 @@ export interface WireLobby {
   started: boolean;
   /** Player id (game index) -> seat index. Empty before the game starts. */
   gameSeats: number[];
+  /** Optional on the wire for compatibility with rooms from before table rules existed. */
+  rules?: GameRules;
 }
 
 export type RejectReason = "full" | "started" | "version" | "closed" | "badName" | "raceTaken" | "badHello";
@@ -51,7 +56,9 @@ export type ClientMsg =
   /** This tab is visible again */
   | { v: 1; t: "guestBack" }
   // --- chat ---
-  | { v: 1; t: "chat"; text: string };
+  | { v: 1; t: "chat"; text: string }
+  // --- emotes ---
+  | { v: 1; t: "emote"; id: string };
 
 // ------------------------------------------------------------------ host -> client
 
@@ -74,6 +81,8 @@ export type HostMsg =
   | { v: 1; t: "chatMsg"; msg: ChatMessage }
   /** The room's recent chat (at most CHAT_HISTORY lines). Replaces what the guest has. */
   | { v: 1; t: "chatHistory"; msgs: ChatMessage[] }
+  // --- emotes ---
+  | { v: 1; t: "emote"; seat: number; id: string }
   // --- app switching ---
   /**
    * The host's tab is hidden (or its link dropped): guests show "chủ phòng tạm rời đi" and wait, no AI takes over.
@@ -160,7 +169,9 @@ export function isActionShape(a: unknown): a is Action {
   if (!isObj(a) || typeof a.type !== "string") return false;
   switch (a.type) {
     case "roll":
+      return true;
     case "buy":
+      return a.houses === undefined || isInt(a.houses, 0, 4);
     case "declineBuy":
     case "auctionPass":
     case "payJailFine":
@@ -173,6 +184,7 @@ export function isActionShape(a: unknown): a is Action {
     case "duelForRing":
     case "declineRingDuel":
     case "destroyRing":
+    case "timeUp":
       return true;
     case "auctionBid":
       return isInt(a.amount, 0, 1e9);
@@ -223,7 +235,8 @@ export function isWireLobby(x: unknown): x is WireLobby {
     x.seats.every(isWireSeat) &&
     isInt(x.difficulty, 0, 2) &&
     typeof x.started === "boolean" &&
-    Array.isArray(x.gameSeats)
+    Array.isArray(x.gameSeats) &&
+    (x.rules === undefined || isObj(x.rules))
   );
 }
 
@@ -266,6 +279,8 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
     // --- chat ---
     case "chat":
       return typeof d.text === "string" && d.text.length <= CHAT_RAW_MAX ? { v: 1, t: "chat", text: d.text } : null;
+    case "emote":
+      return isEmoteId(d.id) ? { v: 1, t: "emote", id: d.id } : null;
     default:
       return null;
   }
@@ -320,6 +335,8 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
       const msgs = d.msgs.map(parseChatMsg).filter((m): m is ChatMessage => m !== null);
       return { v: 1, t: "chatHistory", msgs };
     }
+    case "emote":
+      return isPlayerId(d.seat) && isEmoteId(d.id) ? { v: 1, t: "emote", seat: d.seat, id: d.id } : null;
     case "hostAway":
       return { v: 1, t: "hostAway", closing: d.closing === true };
     case "hostBack":

@@ -1,5 +1,7 @@
 // Pure type definitions. Must not import three/react.
 
+import type { GameRules } from "./rules";
+
 export type ColorGroup =
   | "brown"
   | "lightblue"
@@ -87,7 +89,15 @@ export interface Buff {
 }
 
 /** Global rule modifiers, see src/game/worldEvents.ts */
-export type WorldEventId = "winter" | "harvest" | "war" | "darkness" | "moonlight";
+export type WorldEventId =
+  | "winter"
+  | "harvest"
+  | "war"
+  | "darkness"
+  | "moonlight"
+  | "festival"
+  | "shield"
+  | "eruption";
 
 export interface HeroState {
   level: number; // 1-5
@@ -237,7 +247,7 @@ export type GameEvent =
   | { type: "freed"; player: number }
   | { type: "ring"; holder: number | null; reason: "found" | "stolen" | "lost" | "corruption" }
   | { type: "bankrupt"; player: number; creditor: number | null }
-  | { type: "win"; player: number }
+  | { type: "win"; player: number; reason?: "bankrupt" | "side" | "groups" | "stations" | "timeUp" | "ring" | "team" }
   // ---- war system
   | { type: "protect"; tile: number; player: number; roll: number; rounds: number } // d6 roll -> 1-3 rounds
   | { type: "recruit"; player: number; tile: number; unit: string; count: number; to: "army" | "garrison" }
@@ -279,6 +289,12 @@ export interface PlayerStats {
 }
 
 export interface GameState {
+  /** Table rules; optional so older saved games still load as standard. */
+  rules?: GameRules;
+  /** Game id (creation time, ms). The game clock stores its elapsed play time under it so a reload cannot reset it. */
+  startedAt?: number;
+  /** Team id by player id; team mode uses [0, 1, 1, 0] for 4 players (2v2) or [0, 1, 1, 0, 0, 1] for 6 (3v3). */
+  teams?: number[];
   /** Summary counters per player (see PlayerStats). Optional so that older saved states still load. */
   stats?: PlayerStats[];
   /** Sự kiện của action vừa xử lý (reset mỗi action) */
@@ -308,6 +324,8 @@ export interface GameState {
   /** Monotonically increasing log counter (the log has a length cap, so liveness checks must use this) */
   logSeq: number;
   winner: number | null;
+  winnerTeam?: number;
+  winReason?: "bankrupt" | "side" | "groups" | "stations" | "timeUp" | "ring" | "team";
   turnNumber: number;
   /** Keys of trades rejected this turn, to stop the AI from re-proposing them */
   rejectedTrades: string[];
@@ -341,7 +359,8 @@ export interface PlayerConfig {
 
 export type Action =
   | { type: "roll" }
-  | { type: "buy" }
+  | { type: "buy"; houses?: number }
+  | { type: "timeUp" }
   | { type: "declineBuy" }
   | { type: "auctionBid"; amount: number }
   | { type: "auctionPass" }

@@ -55,7 +55,7 @@ function ensureDom(): NonNullable<typeof root> | null {
     banner.style.top = "16%";
     banner.style.transform = "translate(-50%,0)";
     banner.style.padding = "8px 22px";
-    banner.style.font = '700 26px Cinzel, "Times New Roman", serif';
+    banner.style.font = '700 26px Alegreya SC, "Times New Roman", serif';
     banner.style.letterSpacing = "0.05em";
     banner.style.whiteSpace = "normal";
     banner.style.maxWidth = "86vw";
@@ -72,7 +72,7 @@ function ensureDom(): NonNullable<typeof root> | null {
     toast.style.top = "27%";
     toast.style.transform = "translate(-50%,0)";
     toast.style.padding = "4px 14px";
-    toast.style.font = '600 15px Cinzel, "Times New Roman", serif';
+    toast.style.font = '600 15px Alegreya SC, "Times New Roman", serif';
     toast.style.letterSpacing = "0.03em";
     toast.style.whiteSpace = "nowrap";
     toast.style.background = "rgba(20,14,8,0.72)";
@@ -91,7 +91,7 @@ function ensureDom(): NonNullable<typeof root> | null {
     button.style.zIndex = "90";
     button.style.display = "none";
     button.style.padding = "8px 16px";
-    button.style.font = '600 15px Cinzel, "Times New Roman", serif';
+    button.style.font = '600 15px Alegreya SC, "Times New Roman", serif';
     button.style.letterSpacing = "0.04em";
     button.style.color = "#f2d27a";
     button.style.background = "rgba(20,14,8,0.82)";

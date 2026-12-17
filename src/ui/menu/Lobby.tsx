@@ -1,6 +1,7 @@
-// Sảnh chờ: mã phòng lớn, bốn thẻ ghế, khung "Bạn" (tên, chủng tộc, sẵn sàng), thanh chân (Bắt đầu).
+// Sảnh chờ: mã phòng lớn, sáu thẻ ghế (2-6 người), khung "Bạn" (tên, chủng tộc, sẵn sàng), thanh chân (Bắt đầu).
 // Chỉ chủ phòng đổi được ghế người khác (AI, tính cách, độ khó, đuổi). Dữ liệu và thao tác từ src/net/lobbyStore.
 import { useEffect, useState } from "react";
+import { MAX_PLAYERS } from "../../game/limits";
 import { PERSONALITIES, DIFFICULTIES } from "../../game/aiWeights";
 import type { AiDifficulty, PersonalityId } from "../../game/types";
 import { Corners, RingIcon, RuneDivider } from "../Ornaments";
@@ -13,8 +14,9 @@ import { pressTick } from "./menuSfx";
 import { NetDock } from "../NetDock";
 import { useVoice } from "../../net/voiceStore";
 import { isTypingTarget } from "../keyGuard";
+import { RulesPanel } from "../RulesPanel";
 
-const SEATS = 4;
+const SEATS = MAX_PLAYERS;
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -240,7 +242,7 @@ export function Lobby() {
     );
   }
 
-  // The room screen needs its four seats. leaveRoom() empties them, and a screen still showing the room for a
+  // The room screen needs all its seats. leaveRoom() empties them, and a screen still showing the room for a
   // moment must not draw seat cards from an empty list (MenuRoot moves to the menu on its own).
   if ((L.status !== "lobby" && L.status !== "playing") || L.seats.length < SEATS) return null;
 
@@ -374,6 +376,15 @@ export function Lobby() {
         </aside>
       </div>
 
+      <div className="lobby-rules">
+        <RulesPanel
+          rules={L.settings.rules}
+          playerCount={seatsUsed}
+          readOnly={!isHost}
+          onChange={isHost ? (rules) => useLobby.getState().setRules(rules) : undefined}
+        />
+      </div>
+
       <footer className="lobby-foot">
         <div className="lobby-status">
           <span className={"conn-dot" + (L.ping !== undefined && L.ping > 400 ? " bad" : "")} aria-hidden="true" />
@@ -424,7 +435,9 @@ export function Lobby() {
           </div>
         </div>
       )}
-      <NetDock variant="lobby" />
+      <div className="lobby-dock">
+        <NetDock variant="lobby" />
+      </div>
     </section>
   );
 }

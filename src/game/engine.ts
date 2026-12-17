@@ -8,10 +8,8 @@ import {
   mortgageValue,
   unmortgageCost,
   JAIL_INDEX,
-  GO_SALARY,
   JAIL_FINE,
   MAX_JAIL_TURNS,
-  START_CASH,
   AUCTION_INCREMENT,
   RING_CORRUPTION,
 } from "./board";
@@ -28,7 +26,7 @@ import {
   tickUltimateCooldowns,
   ultimate as heroUltimate,
 } from "./hero";
-import { cast as castSpell, SPELL_IDS, tickSpellCooldowns } from "./spells";
+import { cast as castSpell, SPELL_IDS, SPELL_META, tickSpellCooldowns } from "./spells";
 import { taxBreakdown } from "./tax";
 import {
   abortRingQuestIfNeeded,
@@ -70,9 +68,15 @@ import {
   tickWorldEvent,
   worldRecruitMult,
   worldRentMult,
+  worldFestivalGoBonus,
+  worldInvadeBlocked,
   worldStepDelta,
 } from "./worldEvents";
 import { directorRoundStart } from "./director";
+import { DEFAULT_RULES, rulesOf, type GameRules } from "./rules";
+import { checkInstantWin, richestTeamWinner, richestWinner } from "./winRules";
+import { defaultTeams, sameTeam, teamName, teamOf } from "./teams";
+import { MAX_PLAYERS, MIN_PLAYERS } from "./limits";
 import type {
   Action,
   GameEvent,
@@ -86,7 +90,8 @@ import type {
   TradeOffer,
 } from "./types";
 
-export const PLAYER_COLORS = ["#e74c3c", "#3498db", "#f1c40f", "#9b59b6"];
+// 6 màu phân biệt được cả với người mù màu đỏ/lục: đỏ, lam, vàng, tím, ngọc lam, hồng.
+export const PLAYER_COLORS = ["#e74c3c", "#3498db", "#f1c40f", "#9b59b6", "#1abc9c", "#ff7eb6"];
 
 /** Phase check that is not narrowed by an earlier `s.phase = ...` assignment in the same function */
 function isGameOver(s: GameState): boolean {
@@ -107,13 +112,17 @@ function shuffled(n: number, rng: Rng): number[] {
   return arr;
 }
 
-export function createGame(configs: PlayerConfig[], rng: Rng): GameState {
+export function createGame(configs: PlayerConfig[], rng: Rng, rules: GameRules = DEFAULT_RULES): GameState {
+  if (configs.length < MIN_PLAYERS || configs.length > MAX_PLAYERS) {
+    throw new Error(`Số người chơi phải từ ${MIN_PLAYERS} đến ${MAX_PLAYERS} (nhận ${configs.length}).`);
+  }
+  const teams = rules.teams ? defaultTeams(configs.length) : null;
   const players: Player[] = configs.map((c, i) => ({
     id: i,
     name: c.name || `Người chơi ${i + 1}`,
     color: PLAYER_COLORS[i % PLAYER_COLORS.length],
     isAI: c.isAI,
-    cash: START_CASH,
+    cash: rules.startCash,
     position: 0,
     inJail: false,
     jailTurns: 0,
@@ -136,6 +145,8 @@ export function createGame(configs: PlayerConfig[], rng: Rng): GameState {
     difficulty: c.ai?.difficulty,
   }));
   return {
+    rules,
+    ...(teams ? { teams } : {}),
     events: [],
     eventSeq: 0,
     stats: players.map(() => ({ battlesWon: 0, battlesLost: 0, tilesCaptured: 0, rentPaid: 0, rentReceived: 0, spellsCast: 0 })),
@@ -164,7 +175,10 @@ export function createGame(configs: PlayerConfig[], rng: Rng): GameState {
     trade: null,
     lastCard: null,
     lastMove: null,
-    log: [`Trò chơi bắt đầu! ${players.length} người chơi, mỗi người ${START_CASH} vàng.`],
+    log: [
+      `Trò chơi bắt đầu! ${players.length} người chơi, mỗi người ${rules.startCash} vàng.`,
+      ...(rules.teams && !teams ? ["Luật đội chỉ hỗ trợ 4 hoặc 6 người; đã tắt luật đội cho ván này."] : []),
+    ],
     logSeq: 1,
     winner: null,
     turnNumber: 1,
@@ -291,21 +305,22 @@ export function rentOf(s: GameState, tileIndex: number): number {
   const t = tileAt(tileIndex);
   const ts = s.tiles[tileIndex];
   if (ts.owner === null || ts.mortgaged) return 0;
+  let rent = 0;
   if (t.kind === "street") {
     const rents = t.rents!;
     if (ts.houses === 0) {
-      return ownsGroup(s, ts.owner, t.group!) ? rents[0] * 2 : rents[0];
+      rent = ownsGroup(s, ts.owner, t.group!) ? rents[0] * 2 : rents[0];
+    } else {
+      rent = rents[Math.min(ts.houses, 5)];
     }
-    return rents[Math.min(ts.houses, 5)];
-  }
-  if (t.kind === "railroad") {
-    return 25 * 2 ** (countOwned(s, ts.owner, "railroad") - 1);
-  }
-  if (t.kind === "utility") {
+  } else if (t.kind === "railroad") {
+    rent = 25 * 2 ** (countOwned(s, ts.owner, "railroad") - 1);
+  } else if (t.kind === "utility") {
     const mult = countOwned(s, ts.owner, "utility") === 2 ? 10 : 4;
-    return mult * s.diceSum;
+    rent = mult * s.diceSum;
   }
-  return 0;
+  const rentCap = rulesOf(s).rentCap;
+  return rentCap === null ? rent : Math.min(rent, rentCap);
 }
 
 // ---------------------------------------------------------------- Payments / bankruptcy
@@ -398,13 +413,32 @@ function bankrupt(s: GameState, p: Player, creditor: number | null) {
   checkWinner(s);
 }
 
+function declareWinner(
+  s: GameState,
+  player: number,
+  reason: NonNullable<GameState["winReason"]>,
+  winnerTeam?: number,
+) {
+  if (s.winner !== null) return;
+  s.winner = player;
+  if (winnerTeam !== undefined) s.winnerTeam = winnerTeam;
+  s.winReason = reason;
+  s.phase = "gameover";
+  emit(s, { type: "win", player, reason });
+  log(s, `🏆 ${s.players[player].name} đã chiến thắng!`);
+}
+
 function checkWinner(s: GameState) {
   const alive = alivePlayers(s);
+  if (s.teams) {
+    const teams = new Set(alive.map((p) => teamOf(s, p.id)).filter((team): team is number => team !== null));
+    if (alive.length > 0 && teams.size === 1) {
+      declareWinner(s, alive[0].id, "team", teams.values().next().value as number);
+    }
+    return;
+  }
   if (alive.length === 1 && s.players.length > 1) {
-    s.winner = alive[0].id;
-    s.phase = "gameover";
-    emit(s, { type: "win", player: alive[0].id });
-    log(s, `🏆 ${alive[0].name} đã chiến thắng!`);
+    declareWinner(s, alive[0].id, "bankrupt");
   }
 }
 
@@ -522,7 +556,7 @@ function movePlayer(
     dice: viaDice && s.dice ? [s.dice[0], s.dice[1]] : null,
   });
   if (allowGo && raw >= 40 && from !== 0) {
-    const salary = Math.round(GO_SALARY * buffMult(p, "income"));
+    const salary = Math.round((rulesOf(s).passGoSalary + worldFestivalGoBonus(s)) * buffMult(p, "income"));
     p.cash += salary;
     emit(s, { type: "passGo", player: p.id, amount: salary });
     log(s, `${p.name} đi qua Bag End và nhận ${salary} vàng.`);
@@ -534,6 +568,7 @@ function movePlayer(
 /** After a landing is fully resolved (no pending choice left), a Ring bearer on the same tile starts a duel. */
 function finishLanding(s: GameState, p: Player) {
   if (s.pending || p.inJail || p.bankrupt) return;
+  if (s.ringBearer !== null && sameTeam(s, p.id, s.ringBearer)) return;
   startRingDuel(s, p.id);
 }
 
@@ -541,7 +576,7 @@ function finishLanding(s: GameState, p: Player) {
 function payRentAt(s: GameState, p: Player) {
   const t = tileAt(p.position);
   const ts = s.tiles[p.position];
-  if (ts.owner === null || ts.owner === p.id || ts.mortgaged) return;
+  if (ts.owner === null || ts.owner === p.id || sameTeam(s, p.id, ts.owner) || ts.mortgaged) return;
   const owner = s.players[ts.owner];
   let rent = Math.round(rentOf(s, t.index) * worldRentMult(s));
   // sanctuary (buff): the payer owes no rent at all
@@ -552,6 +587,8 @@ function payRentAt(s: GameState, p: Player) {
   }
   // The Ring grants invisibility: its bearer pays half rent, rounded up
   if (s.ringBearer === p.id) rent = Math.ceil(rent / 2);
+  const rentCap = rulesOf(s).rentCap;
+  if (rentCap !== null) rent = Math.min(rent, rentCap);
   // cursed gold (buff): the owner receives only a share; the rest goes to the bank
   const received = Math.floor(rent * buffMult(owner, "rentReceived"));
   log(s, `${p.name} dừng chân ở ${t.name}, trả ${rent} vàng tiền thuê cho ${owner.name}.`);
@@ -614,7 +651,7 @@ function resolveLanding(s: GameState, p: Player, rng: Rng) {
           log(s, `${p.name} không đủ vàng để mua ${t.name}, tài sản được đem ra đấu giá.`);
           startAuction(s, t.index);
         }
-      } else if (ts.owner !== p.id && !ts.mortgaged) {
+      } else if (ts.owner !== p.id && !sameTeam(s, p.id, ts.owner) && !ts.mortgaged) {
         // Only streets can host garrisons; railroads and utilities always pay rent.
         const owner = ts.owner;
         // sanctuary (buff) on the owner: its tiles cannot be invaded, rent only
@@ -824,7 +861,10 @@ function canManageAssets(s: GameState): boolean {
 }
 
 /** Why the current player cannot take a hero action right now (null = allowed). */
-function actionGate(s: GameState): string | null {
+function actionGate(s: GameState, allowTimeUp = false): string | null {
+  if (allowTimeUp) {
+    return s.phase === "setup" || s.phase === "gameover" ? "Ván chưa bắt đầu hoặc đã kết thúc." : null;
+  }
   if (s.pending) return "Đang có lựa chọn chờ xử lý.";
   if (s.trade) return "Đang có đề nghị giao dịch chờ xử lý.";
   if (s.phase !== "action") return "Chỉ làm việc này được trong lượt hành động.";
@@ -944,12 +984,14 @@ function trimOverflow(s: GameState): void {
 
 /** Validates an invade order against the pending siege; returns the refusal reason or null. */
 function invadeGate(s: GameState, p: Player, tactic: string): string | null {
+  if (worldInvadeBlocked(s)) return "Hiệp ước Elrond đang có hiệu lực: không ai được xâm lược ô của người khác.";
   const pd = s.pending;
   if (pd?.type !== "siege") return "Không có cuộc vây hãm để tấn công.";
   if (!(tactic in TACTIC_VS_STANCE)) return "Thế công không hợp lệ.";
   if (p.position !== pd.tile) return "Phải đứng trên ô bị vây hãm.";
   const ts = s.tiles[pd.tile];
   if (ts.owner !== pd.owner || ts.owner === p.id) return "Ô này không còn thuộc đối thủ.";
+  if (sameTeam(s, p.id, pd.owner)) return "Không thể xâm lược đất của đồng đội.";
   if (ts.protectedRounds > 0 || ts.mortgaged) return "Ô đang được bảo hộ hoặc thế chấp.";
   if (armyTotal(p.army) < 1) return "Đạo quân của bạn trống.";
   return null;
@@ -974,6 +1016,10 @@ function isTileIndex(n: unknown): n is number {
 /** Shape check of an action: malformed input (out-of-range tile, NaN amount, unknown id) is ignored, never applied. */
 function isWellFormed(a: Action): boolean {
   switch (a.type) {
+    case "buy":
+      return a.houses === undefined || (Number.isInteger(a.houses) && a.houses >= 0 && a.houses <= 4);
+    case "timeUp":
+      return true;
     case "auctionBid":
       return Number.isInteger(a.amount) && Math.abs(a.amount) < 1e9;
     case "build":
@@ -1045,6 +1091,27 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
   const p = currentPlayer(s);
 
   switch (action.type) {
+    case "timeUp": {
+      if (!s.rules || s.rules.gameMinutes === null) {
+        log(s, "Ván này không giới hạn thời gian.");
+        break;
+      }
+      const gate = actionGate(s, true);
+      if (gate) {
+        log(s, gate);
+        break;
+      }
+      if (s.teams) {
+        const winner = richestTeamWinner(s);
+        declareWinner(s, winner.player, "timeUp", winner.team);
+        log(s, `⏱️ Hết giờ ván đấu, ${teamName(winner.team)} có tổng tài sản ròng cao nhất chiến thắng.`);
+      } else {
+        declareWinner(s, richestWinner(s), "timeUp");
+        log(s, "⏱️ Hết giờ ván đấu, người có tài sản ròng cao nhất chiến thắng.");
+      }
+      break;
+    }
+
     case "roll": {
       if (s.phase !== "roll" || s.pending || s.trade) break;
       if (p.bankrupt) {
@@ -1118,11 +1185,24 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
     case "buy": {
       if (s.pending?.type !== "buy") break;
       const t = tileAt(s.pending.tile);
-      if (p.cash < (t.price ?? 0)) break;
-      p.cash -= t.price!;
+      const houses = rulesOf(s).buyWithHouses ? (action.houses ?? 0) : 0;
+      if (houses > 0) {
+        if (t.kind !== "street") break;
+        const firstRound = s.turnNumber <= alivePlayers(s).length;
+        if (houses > (firstRound ? 2 : 4)) break;
+      }
+      const totalPrice = (t.price ?? 0) + houses * (t.houseCost ?? 0);
+      if (p.cash < totalPrice) break;
+      p.cash -= totalPrice;
       s.tiles[t.index].owner = p.id;
-      emit(s, { type: "buy", player: p.id, tile: t.index, price: t.price! });
-      log(s, `🏠 ${p.name} mua ${t.name} với giá ${t.price} vàng.`);
+      s.tiles[t.index].houses = houses;
+      emit(s, { type: "buy", player: p.id, tile: t.index, price: totalPrice });
+      log(
+        s,
+        houses > 0
+          ? `🏠 ${p.name} mua ${t.name} và xây ${houses} cấp với tổng giá ${totalPrice} vàng.`
+          : `🏠 ${p.name} mua ${t.name} với giá ${t.price} vàng.`,
+      );
       s.pending = null;
       startProtection(s, t.index, rng);
       break;
@@ -1406,6 +1486,17 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
         advanceTurn(s, rng);
         break;
       }
+      const spellMeta = SPELL_META[action.spell];
+      const teammateTarget =
+        (spellMeta?.targetKind === "player" && action.targetPlayer !== undefined && sameTeam(s, p.id, action.targetPlayer)) ||
+        (spellMeta?.targetKind === "enemyTile" &&
+          action.targetTile !== undefined &&
+          s.tiles[action.targetTile]?.owner !== null &&
+          sameTeam(s, p.id, s.tiles[action.targetTile].owner as number));
+      if (teammateTarget) {
+        log(s, "Không thể niệm phép gây hại lên đồng đội.");
+        break;
+      }
       const hadRolled = s.phase === "action";
       // gold price, cooldown and the one-cast limit are checked (and paid) inside castSpell
       const { landed, error } = castSpell(s, p.id, action.spell, action.targetPlayer, action.targetTile, rng);
@@ -1454,11 +1545,20 @@ export function applyAction(prev: GameState, action: Action, rng: Rng): GameStat
       break;
     }
   }
+  if (s.winner === null) {
+    const instant = checkInstantWin(s);
+    if (instant !== null) declareWinner(s, instant.player, instant.reason, instant.team);
+  } else if (s.winReason === undefined && s.events.some((event) => event.type === "ringDestroyed")) {
+    s.winReason = "ring";
+    const winEvent = s.events.find((event): event is Extract<GameEvent, { type: "win" }> => event.type === "win");
+    if (winEvent) winEvent.reason = "ring";
+  }
   // safety net: a suspended debt whose debtor can now pay (cash arrived by trade, card, aid...) settles at once,
   // otherwise nothing would ever clear it (no pay action exists, only the raising actions settle it)
   if (s.pending?.type === "debt" && !s.players[s.current].bankrupt) settleDebt(s, s.players[s.current], rng);
   syncNazgul(s); // the Nazgûl spawns when a Ring bearer appears and despawns when the Ring is gone
   trimOverflow(s);
+  if (s.winner !== null && s.teams && s.winnerTeam === undefined) s.winnerTeam = s.teams[s.winner]; // ring win etc.: the team wins too
   if (s.winner !== null) s.phase = "gameover"; // a decided game never resumes play
   if (s.events.length) s.eventSeq += 1;
   return s;

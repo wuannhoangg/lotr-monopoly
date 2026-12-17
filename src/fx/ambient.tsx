@@ -27,6 +27,12 @@ const ATMO: Record<WorldEventId, Atmo> = {
   darkness: { rate: 3, spawn: (x, z) => fx.smoke(x, 0.5, z, 1, "#1a0c12") },
   // moonlight: pale blue-white motes hanging in the air
   moonlight: { rate: 7, spawn: (x, z) => fx.drift(x, 6, z, 1, "#bfd8ff", -0.12, 6) },
+  // festival: warm golden-orange lights rising above Hobbiton
+  festival: { rate: 12, spawn: (x, z) => fx.drift(x, 0.8, z, 1, "#ffb347", 0.55, 4.2) },
+  // shield: pale-blue motes remain suspended in the treaty's calm
+  shield: { rate: 8, spawn: (x, z) => fx.drift(x, 3.5, z, 1, "#b9e5ff", 0, 5.5) },
+  // eruption: ash and sparks rise from Orodruin
+  eruption: { rate: 11, spawn: (x, z) => (Math.random() < 0.55 ? fx.smoke(x, 0.8, z, 1, "#4a3b38") : fx.embers(x, 0.8, z, 1)) },
 };
 
 export function WorldAmbience() {

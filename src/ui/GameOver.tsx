@@ -1,16 +1,29 @@
 // Màn hình kết thúc ván: hai kiểu thắng (Nhẫn bị hủy, hoặc người cuối cùng còn lại), tổng kết,
 // bảng xếp hạng theo tài sản, biên niên sử và nút "Chơi lại" / "Về menu".
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useStore } from "../store";
+import { useLobby } from "../net/lobbyStore";
+import { addRecord, buildRecord } from "../game/history";
 import { netWorth, ownedTiles } from "../game/engine";
 import type { PlayerConfig } from "../game/types";
 import { money, S } from "./strings";
+import { teamLabel } from "./teamInfo";
+import { TeamChip } from "./TeamChip";
 import { Corners, RingIcon, RuneDivider } from "./Ornaments";
 
 const WIN_TITLE = {
   ring: { h: "Chiếc Nhẫn đã bị hủy", sub: "Bóng tối của Sauron tan biến khỏi Trung Địa" },
   last: { h: "Người cuối cùng đứng vững", sub: "Mọi đối thủ đã phá sản" },
 } as const;
+
+/** Lý do thắng của luật bàn mới (GameState.winReason); phá sản và Nhẫn vẫn dùng WIN_TITLE */
+const REASON_SUB: Record<string, string> = {
+  side: "Sở hữu trọn một cạnh của bàn cờ",
+  groups: "Gom đủ các nhóm màu",
+  stations: "Chiếm cả bốn bến",
+  timeUp: "Hết giờ: người giàu nhất chiến thắng",
+  team: "Cả đội đối thủ đã gục ngã",
+};
 
 export function GameOverModal() {
   const game = useStore((s) => s.game);
@@ -19,6 +32,19 @@ export function GameOverModal() {
   const newGame = useStore((s) => s.newGame);
   const leaveToMenu = useStore((s) => s.leaveToMenu);
   const open = !!game && game.phase === "gameover" && game.winner !== null;
+  const lobbyRole = useLobby((s) => s.role);
+  const mySeat = useLobby((s) => s.mySeat);
+  const gameSeats = useLobby((s) => s.gameSeats);
+  const recordedFor = useRef<unknown>(null);
+
+  // Ghi kết quả vào lịch sử ván (localStorage), đúng một lần cho mỗi ván
+  useEffect(() => {
+    if (!open || !game || recordedFor.current === game) return;
+    recordedFor.current = game;
+    const online = lobbyRole !== null;
+    const pid = online ? (mySeat !== null ? gameSeats.indexOf(mySeat) : -1) : game.players.findIndex((p) => !p.isAI);
+    addRecord(buildRecord(game, { myPlayerId: pid >= 0 ? pid : null, mode: online ? "online" : "solo" }));
+  }, [open, game, lobbyRole, mySeat, gameSeats]);
 
   // Enter = chơi lại, Esc = về menu (chỉ khi màn này đang mở)
   useEffect(() => {
@@ -34,8 +60,15 @@ export function GameOverModal() {
   const w = game.players[game.winner];
   const winType = stats.winType ?? "last";
   const title = WIN_TITLE[winType];
+  const reasonSub = game.winReason ? REASON_SUB[game.winReason] : undefined;
+  const teamGame = game.winnerTeam !== undefined && !!game.teams;
+  const isWinnerSide = (id: number) => (teamGame ? game.teams?.[id] === game.winnerTeam : id === game.winner);
+  const sideMembers = game.players.filter((p) => isWinnerSide(p.id));
   const ranking = [...game.players].sort(
-    (a, b) => Number(a.bankrupt) - Number(b.bankrupt) || netWorth(game, b) - netWorth(game, a),
+    (a, b) =>
+      (teamGame ? Number(isWinnerSide(b.id)) - Number(isWinnerSide(a.id)) : 0) ||
+      Number(a.bankrupt) - Number(b.bankrupt) ||
+      netWorth(game, b) - netWorth(game, a),
   );
   /** Engine counters (GameState.stats) when present; otherwise the presentation tally */
   const eng = game.stats;
@@ -47,7 +80,8 @@ export function GameOverModal() {
   const totalBattles = eng
     ? eng.reduce((a, e) => a + e.battlesWon, 0)
     : stats.battlesFought.reduce((a, b) => a + b, 0) / 2;
-  const battlesWonBy = st(w.id)?.won ?? stats.battlesWon[w.id] ?? 0;
+  const battlesWonBy = sideMembers.reduce((sum, p) => sum + (st(p.id)?.won ?? stats.battlesWon[p.id] ?? 0), 0);
+  const winnerLabel = teamGame ? teamLabel(game.winnerTeam as number) : w.name;
   const chronicle = stats.chronicle.slice(-14);
 
   const playAgain = () => {
@@ -69,8 +103,21 @@ export function GameOverModal() {
           <span className="victory-ring">
             <RingIcon size={34} />
           </span>
-          <h2>{winType === "ring" ? title.h : S.gameOver.victory(w.name)}</h2>
-          <div className="victory-sub">{winType === "ring" ? `${w.name}: ${title.sub}` : title.sub}</div>
+          <h2>
+            {game.winnerTeam !== undefined
+              ? `${teamLabel(game.winnerTeam)} chiến thắng`
+              : winType === "ring" && !reasonSub
+                ? title.h
+                : S.gameOver.victory(w.name)}
+          </h2>
+          {game.winnerTeam !== undefined && game.teams && (
+            <div className="go-team-banner">
+              {game.players.filter((p) => game.teams?.[p.id] === game.winnerTeam).map((p) => p.name).join(" · ")}
+            </div>
+          )}
+          <div className="victory-sub">
+            {teamGame && game.winReason === "timeUp" ? "Hết giờ: đội giàu nhất chiến thắng" : (reasonSub ?? (winType === "ring" ? `${w.name}: ${title.sub}` : title.sub))}
+          </div>
         </div>
 
         <div className="go-summary" role="list">
@@ -84,11 +131,11 @@ export function GameOverModal() {
           </div>
           <div className="go-stat" role="listitem">
             <b>{battlesWonBy}</b>
-            <span>trận thắng của {w.name}</span>
+            <span>trận thắng của {winnerLabel}</span>
           </div>
           <div className="go-stat" role="listitem">
-            <b>{ownedTiles(game, w.id).length}</b>
-            <span>vùng đất của {w.name}</span>
+            <b>{sideMembers.reduce((sum, p) => sum + ownedTiles(game, p.id).length, 0)}</b>
+            <span>vùng đất của {winnerLabel}</span>
           </div>
         </div>
 
@@ -114,6 +161,7 @@ export function GameOverModal() {
                   <td>{i + 1}</td>
                   <td>
                     <span style={{ color: p.color }}>●</span> {p.name}
+                    {game.teams?.[p.id] !== undefined && <TeamChip team={game.teams[p.id]} />}
                     {p.bankrupt && <em> {S.gameOver.bankrupt}</em>}
                   </td>
                   <td>{money(netWorth(game, p))}</td>

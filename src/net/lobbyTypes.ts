@@ -1,5 +1,6 @@
 // Types shared by lobbyStore (UI-facing), host.ts and client.ts. No runtime imports (avoids import cycles).
 import type { AiDifficulty, PersonalityId } from "../game/types";
+import type { GameRules } from "../game/rules";
 import type { ChatMessage, SeatKind } from "./protocol";
 
 export type { SeatKind };
@@ -42,6 +43,8 @@ export interface LobbySeat {
 
 export interface LobbySettings {
   difficulty: AiDifficulty;
+  /** Host-owned table rules, copied from the lobby snapshot for guests. */
+  rules: GameRules;
   /** Host only; never sent to clients (it would let them predict dice). Used by tests. */
   seed?: number;
 }
@@ -54,7 +57,7 @@ export interface LobbyView {
   error: string | null;
   /** Transient message, e.g. an action was refused. The UI shows it and calls dismissNotice(). */
   notice: string | null;
-  /** My seat index in the lobby (0..3), or null */
+  /** My seat index in the lobby (0..5), or null */
   mySeat: number | null;
   seats: LobbySeat[];
   settings: LobbySettings;

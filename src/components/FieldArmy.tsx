@@ -126,16 +126,16 @@ export function HeroBadge({ level, units, color, y }: { level: number; units: nu
       x.textAlign = "center";
       x.textBaseline = "middle";
       x.fillStyle = "#f2d27a";
-      x.font = "600 50px Cinzel, Georgia, serif";
+      x.font = "600 50px Alegreya SC, Georgia, serif";
       x.fillText(`Lv ${level}`, BADGE_W / 2, 40);
       x.fillStyle = "#e8d9b0";
-      x.font = "500 30px 'Crimson Text', Georgia, serif";
+      x.font = "500 30px 'Alegreya Sans', Georgia, serif";
       x.fillText(`${units} quân`, BADGE_W / 2, 84);
       tex.needsUpdate = true;
     };
     draw();
-    // redraw once the Cinzel face has loaded (first draw may use the fallback)
-    void document.fonts?.load("600 50px Cinzel").then(draw, () => undefined);
+    // redraw once the Alegreya SC face has loaded (first draw may use the fallback)
+    void document.fonts?.load("600 50px Alegreya SC").then(draw, () => undefined);
   }, [canvas, tex, level, units, color]);
 
   useEffect(() => () => {

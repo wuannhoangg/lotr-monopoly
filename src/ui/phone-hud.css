@@ -56,10 +56,12 @@
   }
   /* touch target stays >= 36 px */
   .app .hud-left:not(.collapsed) .hud-fold {
+    --hud-fold-visual: 36px;
     width: 36px;
     height: 36px;
     min-width: 36px;
     min-height: 36px;
+    padding: 0;
   }
 
   /* ----- compact cards: avatar + full info, sized by viewport height, list scrolls when 4 cards do not fit ----- */
@@ -252,7 +254,7 @@
   :root {
     --pm-tool: 32px; /* tool / fold / log / fs buttons: touch minimum 32 px */
     --pm-rail: 56px; /* right action rail width */
-    --pm-log: 32px; /* folded chronicle tab width */
+    --pm-log: 36px; /* folded chronicle tab width (fold/log hit area >= 36 px) */
     --pm-left: 42px; /* folded player strip width */
     --pm-panel-w: clamp(140px, 21vw, 148px); /* open player panel width */
     --pm-dock-w: 158px; /* hero dock (and open chronicle) width */
@@ -280,10 +282,12 @@
   }
   .app .hud-left .hud-fold,
   .app .hud-left:not(.collapsed) .hud-fold {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
+    --hud-fold-visual: 32px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
   }
   .app .hud-fold .ui-icon {
     width: 13px !important;
@@ -514,13 +518,15 @@
     width: calc(var(--pm-dock-w) + 12px);
   }
   .app .wu-rail .log-tool {
-    min-width: 32px;
-    min-height: 32px;
-    width: 32px;
-    height: 32px;
-    padding: 0 3px;
+    --log-tool-visual-w: 32px;
+    --log-tool-visual-h: 32px;
+    min-width: 36px;
+    min-height: 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     font-size: 10px;
-    border-radius: 4px;
+    border-radius: 0;
   }
   .app .wu-rail .log-tool .ui-icon {
     width: 11px !important;
@@ -532,7 +538,7 @@
     font-size: 9.5px;
   }
   .app .wu-rail .log-panel.collapsed .log-title {
-    padding: 2px;
+    padding: 0;
     gap: 0;
   }
   .app .wu-rail .log-panel .log-title-text {

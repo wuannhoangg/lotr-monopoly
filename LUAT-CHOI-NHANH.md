@@ -145,3 +145,51 @@ Không đủ tiền trả nợ, bạn hãy **bán thành lũy, thế chấp, gia
 3. **Do thám trước khi đánh** ô đáng tiền, 30 vàng rẻ hơn thua một trận.
 4. **Ô mới mua an toàn một thời gian**, hãy tranh thủ xây thành lũy.
 5. **Giữ Nhẫn có giá của nó.** Chỉ cầm Nhẫn khi bạn đủ sức đến Gorgoroth.
+
+## Luật bàn (chọn trước khi bắt đầu ván)
+
+Ở màn **Chơi một mình** hoặc **sảnh phòng** (chủ phòng chọn, khách chỉ xem) có bảng **Luật bàn**. Có ba preset:
+
+| Preset | Nội dung |
+|---|---|
+| **Tiêu chuẩn** | Luật ở trên, không đổi gì. |
+| **Chơi nhanh · 30′** | Ván 30 phút, mỗi lượt 45 giây, lương qua Khởi hành 300, thắng tức thì (xem dưới), mua đất kèm nhà. |
+| **Tuỳ chỉnh** | Tự chỉnh từng mục: thời lượng ván, thời gian mỗi lượt, tiền khởi điểm, lương, trần tiền thuê, cách thắng nhanh, mua kèm nhà, 2 đấu 2. |
+
+**Thắng tức thì** (khi bật): sở hữu (không thế chấp) mọi ô mua được trên **một cạnh** của bàn cờ, hoặc **đủ 3 nhóm màu**, hoặc **cả 4 bến**. Các cách thắng cũ (phá sản, hủy Nhẫn) luôn còn.
+
+**Hết giờ ván:** người có tài sản ròng cao nhất thắng (hoà thì ai nhiều tiền mặt hơn).
+
+**Hết giờ lượt:** máy tự đi giúp một bước an toàn (gieo xúc xắc, mua nếu còn dư tiền, bỏ qua đấu giá, kết thúc lượt). Máy không bao giờ tự xâm lược hay niệm phép. Nếu một người bỏ mặc cả lượt, các bước tiếp theo trong lượt đó chỉ chờ tối đa 10 giây.
+
+**Mua kèm nhà:** khi mua đất trống có thể trả thêm để xây luôn tới 4 cấp (vòng đầu tối đa 2 cấp), không cần sở hữu cả nhóm màu cho lần xây này.
+
+**Trần tiền thuê:** mỗi lần thu thuê không vượt mức đặt (kể cả sau khi nhân hệ số).
+
+### 2 đấu 2
+Cần đúng 4 người (2 đấu 2) hoặc 6 người (3 đấu 3, đội Mithril gồm người chơi 1, 4, 5 và đội Vàng Ròng gồm người chơi 2, 3, 6). Với 4 người: Đội Mithril gồm người chơi 1 và 4, Đội Vàng Ròng gồm người chơi 2 và 3 (thứ tự lượt A B B A). Mỗi người một ví riêng.
+- Dừng ở đất đồng đội: không trả thuê, không bị xâm lược, không thách đấu Nhẫn, phép gây hại không nhắm được đồng đội.
+- Đất cả đội tính chung cho thắng tức thì (đội cần **4** nhóm màu thay vì 3).
+- Thắng: một thành viên hoàn thành điều kiện, hoặc đội kia phá sản hết; hết giờ thì đội có tổng tài sản cao hơn thắng.
+
+## Biểu cảm, lịch sử, hướng dẫn nhanh
+- Nút 😊 ở góc trên phải: thả biểu cảm (12 loại) lên thẻ người chơi, cả phòng thấy.
+- **Lịch sử ván** ở menu chính: 50 ván gần nhất lưu trên máy này (không gửi đi đâu).
+- **Luật nhanh** ở menu chính: hướng dẫn 5 điều trong 30 giây (tự hiện lần đầu vào game).
+
+## Sự kiện thế giới thêm cho ván có giờ
+Ngoài 5 sự kiện cũ, ván có giới hạn thời gian (Chơi nhanh, hoặc Tuỳ chỉnh có đặt giờ ván) còn có thể gặp:
+
+| Sự kiện | Hiệu ứng |
+|---|---|
+| 🎪 **Lễ hội Hobbiton** | Mỗi lần qua Khởi hành nhận thêm 100 vàng. |
+| 🛡️ **Hiệp ước Elrond** | Không ai được xâm lược ô của người khác. |
+| 🌋 **Orodruin phun trào** | Ô nhiều nhà nhất của người đang dẫn đầu mất 1 nhà. Kéo dài 1 vòng. |
+
+Luật Tiêu chuẩn không bao giờ gặp ba sự kiện này.
+
+## Mua đất kèm nhà (giao diện)
+Khi luật "Mua kèm nhà" bật, hộp thoại mua đất hiện hàng chọn bậc Đất, Nhà 1 đến Nhà 4: bậc nào chưa mở hoặc không đủ vàng sẽ mờ và ghi lý do. Nút chính ghi rõ việc và giá ("Mua tới Nhà 2 · 340"). Nhấn giữ "Giữ để xem bàn cờ" để nhìn bàn cờ rồi thả ra để quay lại quyết định. Hết giờ lượt mà chưa chọn, máy chỉ mua đất trơn (không kèm nhà).
+
+## 6 người chơi
+Ván hỗ trợ 2 đến 6 người (người thật hoặc AI), cả một mình lẫn online. Sáu màu quân: đỏ, lam, vàng, tím, ngọc lam, hồng. Chỉ có 5 chủng tộc nên từ người thứ 6 được trùng chủng tộc (quân vẫn tô màu riêng). Chế độ đội: 4 người là 2 đấu 2, 6 người là 3 đấu 3; số người khác (2, 3, 5) thì luật đội tự tắt kèm thông báo. Trên điện thoại ngang với 5-6 người, cột người chơi mặc định là thẻ rút gọn (bấm mũi tên để mở rộng).

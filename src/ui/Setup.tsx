@@ -9,9 +9,12 @@ import { RACE_PASSIVE } from "../game/buffs";
 import { DIFFICULTIES, PERSONALITIES } from "../game/aiWeights";
 import type { AiDifficulty, PersonalityId } from "../game/types";
 import { PIECE_INFO, S } from "./strings";
+import { MAX_PLAYERS, MIN_PLAYERS } from "../game/limits";
 import { Corners, RingIcon, RuneDivider } from "./Ornaments";
 import { SettingsModal } from "./Settings";
 import "./phone-setup.css";
+import { DEFAULT_RULES, type GameRules } from "../game/rules";
+import { RulesPanel } from "./RulesPanel";
 
 interface Entry {
   name: string;
@@ -47,6 +50,7 @@ export function Setup({ onBack }: { onBack?: () => void } = {}) {
   ]);
   /** Độ khó chung cho mọi ghế AI (mặc định Vừa) */
   const [difficulty, setDifficulty] = useState<AiDifficulty>(1);
+  const [rules, setRules] = useState<GameRules>(DEFAULT_RULES);
   /** Người chơi đang được chọn chủng tộc (dòng có viền sáng) */
   const [target, setTarget] = useState(0);
   const activeTarget = Math.min(target, entries.length - 1);
@@ -54,12 +58,15 @@ export function Setup({ onBack }: { onBack?: () => void } = {}) {
   const setCount = (n: number) => {
     setEntries((prev) => {
       const next = [...prev];
-      while (next.length < n)
+      while (next.length < n) {
+        const used = next.map((e) => e.piece);
+        const free = PIECE_INFO.findIndex((_, k) => !used.includes(k));
         next.push({
           name: S.setup.defaultAiName(next.length),
           isAI: true,
-          piece: next.length % PIECE_INFO.length,
+          piece: free >= 0 ? free : next.length % PIECE_INFO.length,
         });
+      }
       return next.slice(0, n);
     });
   };
@@ -72,6 +79,7 @@ export function Setup({ onBack }: { onBack?: () => void } = {}) {
         ai: e.isAI ? { personality: e.personality, difficulty } : undefined,
       })),
       entries.map((e) => e.piece),
+      rules,
     );
 
   const setPiece = (i: number, piece: number) =>
@@ -135,7 +143,7 @@ export function Setup({ onBack }: { onBack?: () => void } = {}) {
 
             <div className="setup-row">
               <span className="row-label">{S.setup.playerCount}</span>
-              {[2, 3, 4].map((n) => (
+              {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i).map((n) => (
                 <button
                   key={n}
                   className={entries.length === n ? "primary" : ""}
@@ -168,7 +176,10 @@ export function Setup({ onBack }: { onBack?: () => void } = {}) {
               >
                 <span
                   className="zone-dot seat"
-                  style={{ background: PLAYER_COLORS[i], color: PLAYER_COLORS[i] }}
+                  style={{
+                    background: PLAYER_COLORS[i % PLAYER_COLORS.length],
+                    color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+                  }}
                 />
                 <input
                   value={e.name}
@@ -226,6 +237,10 @@ export function Setup({ onBack }: { onBack?: () => void } = {}) {
                 )}
               </div>
             ))}
+
+            <aside className="setup-rules">
+              <RulesPanel rules={rules} onChange={setRules} playerCount={entries.length} />
+            </aside>
           </section>
 
           <aside className="setup-side">
@@ -233,10 +248,16 @@ export function Setup({ onBack }: { onBack?: () => void } = {}) {
             <div className="piece-grid">
               {PIECE_INFO.map((info, k) => {
                 const passive = RACE_PASSIVE[k];
+                // Duplicates are allowed only once every race is already claimed by another seat.
+                const others = entries.filter((_, i) => i !== activeTarget).map((e) => e.piece);
+                const hasFreeRace = PIECE_INFO.some((_, r) => !others.includes(r));
+                const taken = hasFreeRace && k !== entries[activeTarget].piece && others.includes(k);
                 return (
                   <button
                     key={k}
                     className={"piece-card" + (entries[activeTarget].piece === k ? " selected" : "")}
+                    disabled={taken}
+                    title={taken ? "Đã có người chọn chủng tộc này" : undefined}
                     onClick={() => setPiece(activeTarget, k)}
                   >
                     <span className="piece-card-icon" aria-hidden="true">

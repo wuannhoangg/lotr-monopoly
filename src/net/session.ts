@@ -5,6 +5,7 @@
 // so a phone that closed the tab (iOS often drops background tabs) can open the invite link again and get its seat back.
 import type { GameState, Action, AiDifficulty, PersonalityId } from "../game/types";
 import type { ChatMessage, SeatKind } from "./protocol";
+import { SEAT_COUNT } from "./protocol";
 import { isValidRoomCode } from "./code";
 
 /** What a network session needs from the game store. lobbyStore.ts binds it to the real store; tests use a fake. */
@@ -260,7 +261,8 @@ export function loadHostSnapshot(): HostSnapshot | undefined {
       isValidRoomCode(d.code) &&
       typeof d.hostName === "string" &&
       Array.isArray(d.seats) &&
-      d.seats.length === 4 &&
+      // bản lưu cũ 4 ghế (trước khi lên 6 người) bị bỏ êm: trả undefined để tab mở như không có phòng đã lưu
+      d.seats.length === SEAT_COUNT &&
       Array.isArray(d.gameSeats) &&
       typeof d.started === "boolean" &&
       (!d.started || (typeof d.game === "object" && d.game !== null));

@@ -4,6 +4,7 @@
 import { actionChangedState, applyAction, createGame } from "../game/engine";
 import { actorOf, nextAiAction } from "../game/ai";
 import type { Action, AiDifficulty, GameState, PersonalityId, Rng } from "../game/types";
+import { DEFAULT_RULES, normalizeRules, type GameRules } from "../game/rules";
 import { RoomIdTakenError, type Transport, type TransportRoom } from "./transport";
 import {
   encode,
@@ -31,6 +32,9 @@ import type { AwaySeat, ChatEvent, LobbySeat, LobbyView } from "./lobbyTypes";
 import { LINK_OK } from "./lobbyTypes";
 import { DEFAULT_TIMING, LINK_BACK_CHIP_MS, type GameSink, type HostSnapshot, type NetTiming } from "./session";
 import { awayPhase, devMuted, peerLost, seatHoldMs } from "./lifecycle";
+import { canEmitEmote, isEmoteId, registerEmoteSender, showEmote, unregisterEmoteSender } from "./emotes";
+import { MAX_PLAYERS, MIN_PLAYERS } from "../game/limits";
+import { teamModeLabel, teamModeSupported } from "../game/teams";
 
 /** Race ids 0..4 (see src/game/buffs.ts RACE_ID). */
 const RACE_COUNT = 5;
@@ -72,6 +76,7 @@ export class NetHost {
   private readonly room: TransportRoom;
   private readonly seats: HostSeat[];
   private difficulty: AiDifficulty = 1;
+  private rules: GameRules = DEFAULT_RULES;
   private started = false;
   private game: GameState | null = null;
   /** Player id (game index) -> seat index */
@@ -108,6 +113,8 @@ export class NetHost {
   private readonly stalePeers = new Set<string>();
   /** Last measured round-trip (ms) per peer, from pong answers; sent back to that guest in its next ping. */
   private readonly rttByPeer = new Map<string, number>();
+  private readonly emoteAt = new Map<number, number>();
+  private readonly botEmoteAt = new Map<number, number>();
 
   private constructor(room: TransportRoom, code: string, opts: HostOptions, hostName: string) {
     this.room = room;
@@ -157,6 +164,7 @@ export class NetHost {
     if (room.onBroker) h.unsubs.push(room.onBroker((up) => h.onBroker(up)));
     h.pingTimer = setInterval(() => h.pingAll(), h.timing.pingMs);
     h.sink.setDispatch((a) => h.submit(a));
+    registerEmoteSender(h, 0, (id) => h.sendEmote(id));
     if (opts.restore) h.resumeRestored();
     // --- chat --- the UI gets the history once (a restored room includes its "back" line)
     h.onChatFn?.({ type: "history", msgs: [...h.chatLog] });
@@ -200,6 +208,7 @@ export class NetHost {
     for (const t of this.graceTimers.values()) clearTimeout(t);
     this.graceTimers.clear();
     this.unsubs.forEach((u) => u());
+    unregisterEmoteSender(this);
     await this.room.leave().catch(() => {});
     this.sink.reset();
   }
@@ -242,6 +251,15 @@ export class NetHost {
     this.publishLobby();
   }
 
+  /** Changes the table rules before the game starts and republishes the lobby snapshot. */
+  setRules(rules: GameRules): string | null {
+    if (this.closed) return NET_TEXT.noTransport;
+    if (this.started) return NET_TEXT.started;
+    this.rules = normalizeRules(rules);
+    this.publishLobby();
+    return null;
+  }
+
   /** The host's own name and race. */
   setOwn(patch: { name?: string; race?: number }): string | null {
     if (this.closed) return NET_TEXT.noTransport;
@@ -275,12 +293,12 @@ export class NetHost {
     return null;
   }
 
-  /** Starts the game with the filled seats (2 to 4). The host RNG creates the game. */
+  /** Starts the game with the filled seats (2 to 6). The host RNG creates the game. */
   start(): string | null {
     if (this.closed) return NET_TEXT.noTransport;
     if (this.started) return NET_TEXT.started;
     const filled = this.seats.map((_, i) => i).filter((i) => this.seats[i].kind !== "open");
-    if (filled.length < 2) return NET_TEXT.needTwoPlayers;
+    if (filled.length < MIN_PLAYERS || filled.length > MAX_PLAYERS) return NET_TEXT.needTwoPlayers;
     // a seat held in its lobby grace period (guest's connection lost) blocks the start until it is back or freed
     if (filled.some((i) => this.seats[i].kind === "human" && (!this.seats[i].ready || !this.seats[i].connected)))
       return NET_TEXT.notAllReady;
@@ -295,7 +313,12 @@ export class NetHost {
         ai: { personality: seat.personality, difficulty: seat.difficulty ?? this.difficulty },
       };
     });
-    const game = createGame(configs, this.rng);
+    const teamsDisabled = this.rules.teams && !teamModeSupported(filled.length);
+    const gameRules = teamsDisabled ? normalizeRules({ ...this.rules, teams: false }) : this.rules;
+    const teamRequired = filled.length < 4 ? 4 : 6;
+    const teamDisabledText = `${teamModeLabel(filled.length) ?? teamModeLabel(teamRequired) ?? "Luật đội"} cần đủ ${teamRequired} người; đã tắt luật đội cho ván này.`;
+    const game = createGame(configs, this.rng, gameRules);
+    game.startedAt = Date.now();
     this.game = game;
     this.gameSeats = filled;
     this.started = true;
@@ -312,6 +335,7 @@ export class NetHost {
       }
     }
     this.view({ status: "playing", gameSeats: [...this.gameSeats], notice: null });
+    if (teamsDisabled) this.view({ notice: teamDisabledText });
     this.publishLobby();
     this.scheduleAi(0);
     return null;
@@ -320,8 +344,29 @@ export class NetHost {
   /** The host's own action (store.dispatch in host mode). Refusals go to the view as a notice. */
   submit(action: Action): void {
     if (this.closed) return;
+    // Hết giờ ván do đồng hồ phòng chủ phát ra, áp dụng bất kể đang tới lượt ai.
+    if (action.type === "timeUp") {
+      const g = this.game;
+      if (!this.started || !g || g.phase === "gameover") return;
+      let next: GameState;
+      try {
+        next = applyAction(g, action, this.rng);
+      } catch {
+        return;
+      }
+      if (actionChangedState(g, next)) this.commit(next);
+      return;
+    }
     const res = this.applyFromSeat(0, action);
     if (!res.ok) this.view({ notice: actionText(res.error) });
+  }
+
+  /** Applies a host-generated action for a chosen player, used by the turn-clock auto player. */
+  applyFor(playerId: number, action: Action): boolean {
+    if (this.closed || !Number.isInteger(playerId) || playerId < 0 || playerId >= this.gameSeats.length) return false;
+    const res = this.applyFromPlayer(playerId, action);
+    if (!res.ok) this.view({ notice: actionText(res.error) });
+    return res.ok;
   }
 
   // ---------------------------------------------------------------- peers
@@ -441,6 +486,9 @@ export class NetHost {
       case "chat":
         this.acceptChat(i, from, msg.text);
         break;
+      case "emote":
+        this.acceptEmote(i, msg.id);
+        break;
       case "pong":
         // ts is the host clock of the ping this guest is answering: the difference is the round-trip
         this.rttByPeer.set(from, Math.max(0, Math.min(60_000, Date.now() - msg.ts)));
@@ -537,7 +585,8 @@ export class NetHost {
   }
 
   private onAction(seat: number, peer: string, rid: string, action: unknown): void {
-    if (!isActionShape(action)) {
+    // timeUp là việc của đồng hồ phòng chủ: khách không được tự kết thúc ván.
+    if (!isActionShape(action) || action.type === "timeUp") {
       this.room.send(peer, encode({ v: 1, t: "actionAck", rid, ok: false, error: "badAction" }));
       return;
     }
@@ -561,6 +610,16 @@ export class NetHost {
     if (!isActionShape(action)) return { ok: false, error: "badAction" };
     const actor = actorOf(g);
     if (actor.isAI || this.gameSeats[actor.id] !== seat) return { ok: false, error: "notYourTurn" };
+    return this.applyFromPlayer(actor.id, action);
+  }
+
+  private applyFromPlayer(playerId: number, action: Action): { ok: true } | { ok: false; error: ActionError } {
+    const g = this.game;
+    if (!this.started || !g) return { ok: false, error: "notStarted" };
+    if (g.phase === "gameover") return { ok: false, error: "gameOver" };
+    if (!isActionShape(action)) return { ok: false, error: "badAction" };
+    const actor = actorOf(g);
+    if (actor.id !== playerId || actor.isAI) return { ok: false, error: "notYourTurn" };
     if (action.type === "proposeTrade" && action.offer.from !== actor.id) return { ok: false, error: "illegal" };
     let next: GameState;
     try {
@@ -579,6 +638,7 @@ export class NetHost {
     this.persist();
     this.sink.apply(redactState(next, this.gameSeats.indexOf(0)));
     this.broadcastState();
+    this.maybeBotEmote(next);
     this.scheduleAi(this.timing.aiDelayMs);
   }
 
@@ -719,6 +779,7 @@ export class NetHost {
       difficulty: this.difficulty,
       started: this.started,
       gameSeats: [...this.gameSeats],
+      rules: this.rules,
     };
   }
 
@@ -735,7 +796,7 @@ export class NetHost {
     const seats: LobbySeat[] = this.seats.map((seat) => ({ ...toWireSeat(seat), peerId: seat.peerId ?? undefined }));
     this.view({
       seats,
-      settings: { difficulty: this.difficulty },
+      settings: { difficulty: this.difficulty, rules: this.rules },
       hostName: lobby.hostName,
       gameSeats: [...this.gameSeats],
       status: this.started ? "playing" : "lobby",
@@ -758,6 +819,7 @@ export class NetHost {
   /** Takes the saved room over. Every human starts disconnected: they reclaim their seats by token. */
   private applySnapshot(s: HostSnapshot): void {
     this.difficulty = s.difficulty;
+    this.rules = normalizeRules((s as HostSnapshot & { rules?: unknown }).rules);
     s.seats.forEach((seat, i) => {
       if (i === 0) return; // the host seat is set up in the constructor
       this.seats[i] = {
@@ -801,7 +863,7 @@ export class NetHost {
   /** Hands the room state to lobbyStore (saved to sessionStorage there). Called after every change. */
   private persist(): void {
     if (this.closed || !this.persistFn) return;
-    this.persistFn({
+    const snapshot = {
       v: 1,
       code: this.code,
       hostName: this.seats[0].name,
@@ -819,9 +881,11 @@ export class NetHost {
       gameSeats: [...this.gameSeats],
       rev: this.rev,
       game: this.game,
+      rules: this.rules,
       chat: [...this.chatLog],
       chatSeq: this.chatSeq,
-    });
+    };
+    this.persistFn(snapshot as HostSnapshot);
   }
 
   private startGrace(i: number): void {
@@ -857,14 +921,36 @@ export class NetHost {
     seat.token = null;
   }
 
-  /** A race is taken only by a seat that has a human or an AI in it. Open seats keep a default race and do not count. */
+  /** Races held by filled seats (human or AI), except one seat. Open seats keep a default race and do not count. */
+  private takenRaces(exceptSeat: number): Set<number> {
+    const taken = new Set<number>();
+    this.seats.forEach((seat, i) => {
+      if (i !== exceptSeat && seat.kind !== "open") taken.add(seat.race);
+    });
+    return taken;
+  }
+
+  /**
+   * A race is free when no other filled seat has it. A duplicate is allowed only once all 5 races are taken
+   * (6 players, 5 races): with 5 or fewer filled seats the old unique-race rule still holds.
+   */
   private raceFree(race: number, exceptSeat: number): boolean {
-    return this.seats.every((seat, i) => i === exceptSeat || seat.kind === "open" || seat.race !== race);
+    const taken = this.takenRaces(exceptSeat);
+    if (!taken.has(race)) return true;
+    return taken.size >= RACE_COUNT;
   }
 
   private freeRace(exceptSeat: number): number {
-    for (let r = 0; r < RACE_COUNT; r++) if (this.raceFree(r, exceptSeat)) return r;
-    return 0;
+    const taken = this.takenRaces(exceptSeat);
+    for (let r = 0; r < RACE_COUNT; r++) if (!taken.has(r)) return r;
+    // all 5 races taken: pick the least used one (duplicates allowed)
+    const counts = Array.from({ length: RACE_COUNT }, () => 0);
+    this.seats.forEach((seat, i) => {
+      if (i !== exceptSeat && seat.kind !== "open" && seat.race >= 0 && seat.race < RACE_COUNT) counts[seat.race]++;
+    });
+    let best = 0;
+    for (let r = 1; r < RACE_COUNT; r++) if (counts[r] < counts[best]) best = r;
+    return best;
   }
 
   // --- chat ---
@@ -898,6 +984,44 @@ export class NetHost {
     recent.push(now);
     this.chatTimes.set(seat, recent);
     this.addChat("chat", seat, this.seats[seat].name, res.text);
+  }
+
+  // --- emotes ---
+  sendEmote(id: string): boolean {
+    if (this.closed) return false;
+    return this.acceptEmote(0, id);
+  }
+
+  private acceptEmote(seat: number, id: string): boolean {
+    if (!isEmoteId(id)) return false;
+    const now = Date.now();
+    if (!canEmitEmote(this.emoteAt.get(seat), now)) return false;
+    this.emoteAt.set(seat, now);
+    this.broadcastEmote(seat, id, now);
+    return true;
+  }
+
+  private broadcastEmote(seat: number, id: string, at: number): void {
+    showEmote(seat, id, at);
+    for (let i = 1; i < SEAT_COUNT; i++) {
+      const s = this.seats[i];
+      if (s.kind === "human" && s.connected && s.peerId) this.room.send(s.peerId, encode({ v: 1, t: "emote", seat, id }));
+    }
+  }
+
+  /** A quiet bot reaction to a large rent event; at most once per bot per 20 seconds. */
+  private maybeBotEmote(state: GameState): void {
+    const event = state.events.find((item) => item.type === "rent" && item.amount >= 250);
+    if (!event || event.type !== "rent") return;
+    const seat = this.gameSeats[event.to];
+    if (seat === undefined || this.seats[seat]?.kind !== "ai") return;
+    const now = Date.now();
+    const last = this.botEmoteAt.get(seat);
+    if ((last !== undefined && now - last < 20_000) || this.rng() > 0.08) return;
+    this.botEmoteAt.set(seat, now);
+    const ids = ["rich", "praise", "celebrate", "cool"] as const;
+    const id = ids[Math.floor(this.rng() * ids.length)] ?? "rich";
+    this.broadcastEmote(seat, id, now);
   }
 
   /** A system line for everyone in the room (join, leave, AI takeover, host back). */

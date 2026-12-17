@@ -15,9 +15,9 @@
   --elf: #6fbf4a;
   --mithril: #cfe3f5;
   --text-light: #f3e8c8;
-  --font-head: "Cinzel", "Times New Roman", serif;
-  --font-deco: "Cinzel Decorative", "Cinzel", serif;
-  --font-body: "Crimson Text", Georgia, serif;
+  --font-head: "Alegreya SC", Georgia, serif;
+  --font-deco: "Alegreya SC", Georgia, serif;
+  --font-body: "Alegreya", Georgia, serif;
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
   --parchment-bg: var(--noise), linear-gradient(170deg, #f1e5c2 0%, #e8d9b0 45%, #cdb98a 100%);
   --oak-bg: var(--noise), linear-gradient(175deg, #4a3320 0%, #3b2a1a 40%, #2b1d12 100%);
@@ -35,10 +35,19 @@ body,
   height: 100%;
   overflow: hidden;
   font-family: var(--font-body);
+  font-variant-numeric: lining-nums; /* Alegreya mặc định dùng số kiểu cổ, khó đọc với tiền bạc */
   font-size: 15px;
   background: #1a1109;
   color: var(--ink);
 }
+/* ô nhập, nút và chọn không thừa hưởng số kiểu cổ của Alegreya: ép số thẳng hàng */
+input,
+button,
+select,
+textarea {
+  font-variant-numeric: lining-nums;
+}
+
 
 .app {
   position: relative;
@@ -590,6 +599,7 @@ button.primary:disabled,
   max-width: calc(100vw - 32px);
   max-height: 84vh;
   overflow-y: auto;
+  overflow-x: hidden; /* góc trang trí nhô ra vài px, không được tạo thanh cuộn ngang */
   padding: 20px 22px 18px;
   animation: modal-in 0.35s cubic-bezier(0.2, 1.1, 0.4, 1);
 }
@@ -2760,8 +2770,9 @@ button.primary:disabled,
   background: rgba(0, 0, 0, 0.15);
 }
 .go-stat b {
-  font-family: var(--font-deco);
-  font-size: 22px;
+  font-family: var(--font-body); /* chữ hoa nhỏ của Alegreya SC làm "1" giống "I" và "0" giống "O" */
+  font-weight: 800;
+  font-size: 24px;
   color: #3b2508;
 }
 .go-stat span {
@@ -2769,7 +2780,10 @@ button.primary:disabled,
   opacity: 0.9;
 }
 .go-table-wrap {
-  overflow-x: auto;
+  max-width: 100%;
+  max-height: min(48vh, 340px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .go-table {
   width: 100%;
@@ -2920,6 +2934,7 @@ button.primary:disabled,
     top: 178px;
     left: 8px;
     right: 8px;
+    max-width: none;
     transform: none;
     align-items: stretch;
   }
@@ -2937,7 +2952,8 @@ button.primary:disabled,
     font-size: 12px;
   }
   .wu-rail.has-dock {
-    max-height: 46vh;
+    /* kết thúc trước dải đồng hồ cố định (cao ~80px, nằm ngay trên thanh hành động) để bảng Anh hùng không đè lên nó */
+    max-height: max(150px, min(46vh, calc(100dvh - 250px - 282px)));
   }
   .wu-rail.has-dock .log-panel {
     min-height: 0;
@@ -3534,4 +3550,82 @@ button.primary:disabled,
   font-size: 0.8rem;
   opacity: 0.85;
   margin-top: 2px;
+}
+
+/* --- Hit areas: 36x36 desktop/mouse, 44x44 on touch (pointer: coarse). The visible pill/circle is drawn by
+   ::before at its original size so the controls keep their look while the button box is easier to click. --- */
+.hud-fold {
+  position: relative;
+  isolation: isolate;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.hud-fold::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: var(--hud-fold-visual, 26px);
+  height: var(--hud-fold-visual, 26px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff3c4, #e0c378);
+  border: 1px solid var(--gold-lt);
+}
+.log-tool {
+  position: relative;
+  isolation: isolate;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.log-tool::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: var(--log-tool-visual-w, 26px);
+  height: var(--log-tool-visual-h, 24px);
+  transform: translate(-50%, -50%);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fff3c4, #e0c378);
+  border: 1px solid var(--gold-dk);
+}
+@media (min-width: 681px) {
+  .action-fold {
+    position: relative;
+    isolation: isolate;
+    width: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .action-fold::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 18px;
+    transform: translateX(-50%);
+    border-radius: 6px;
+    background: rgba(242, 210, 122, 0.12);
+    border: 1px solid rgba(242, 210, 122, 0.35);
+  }
 }

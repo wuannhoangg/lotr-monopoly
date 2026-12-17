@@ -21,6 +21,7 @@ import {
 import { NET_TEXT } from "./text";
 import type { ChatEvent, LobbyView } from "./lobbyTypes";
 import { LINK_OK } from "./lobbyTypes";
+import { DEFAULT_RULES, normalizeRules, type GameRules } from "../game/rules";
 // --- chat ---
 import { CHAT_HISTORY, type ChatMessage } from "./protocol";
 // --- app switching ---
@@ -48,10 +49,14 @@ export interface LobbyStore extends LobbyView {
   hostKick: (i: number) => void;
   /** Client: mark me ready (the host is always ready). */
   setReady: (ready: boolean) => void;
-  /** Host only: start the game with the filled seats (2 to 4). Errors go to `notice`. */
+  /** Host only: start the game with the filled seats (2 to 6). Errors go to `notice`. */
   hostStart: () => void;
   /** Host only: default AI difficulty for AI seats. */
   hostSetDifficulty: (d: import("../game/types").AiDifficulty) => void;
+  /** Host only: publish the table rules to every guest. */
+  setRules: (rules: GameRules) => void;
+  /** Host only: apply an action on behalf of a player (turn clock bridge). */
+  hostApplyFor: (playerId: number, action: import("../game/types").Action) => boolean;
   /** Clears `notice` after the UI has shown it. */
   dismissNotice: () => void;
   /** Back to idle after "closed" or "error". */
@@ -80,7 +85,7 @@ const idleView: LobbyView = {
   notice: null,
   mySeat: null,
   seats: [],
-  settings: { difficulty: 1 },
+  settings: { difficulty: 1, rules: DEFAULT_RULES },
   hostName: "",
   gameSeats: [],
   link: LINK_OK,
@@ -321,6 +326,13 @@ export const useLobby = create<LobbyStore>((set, get) => ({
   },
 
   hostSetDifficulty: (d) => host?.setDifficulty(d),
+
+  setRules: (rules) => {
+    const err = host ? host.setRules(normalizeRules(rules)) : NET_TEXT.notHost;
+    if (err) set({ notice: err });
+  },
+
+  hostApplyFor: (playerId, action) => host?.applyFor(playerId, action) ?? false,
 
   dismissNotice: () => set({ notice: null }),
 

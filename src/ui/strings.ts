@@ -22,6 +22,9 @@ export const WORLD_ICON: Record<WorldEventId, string> = {
   war: "⚔️",
   darkness: "🌑",
   moonlight: "🌙",
+  festival: "🎪",
+  shield: "🛡️",
+  eruption: "🌋",
 };
 
 /** Đơn vị tiền tệ: "đồng vàng", ký hiệu ◈ */

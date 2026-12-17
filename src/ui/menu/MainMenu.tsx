@@ -6,9 +6,11 @@ import { Corners, RuneDivider } from "../Ornaments";
 import { APP_BUILD_LABEL, APP_VERSION } from "./menuConfig";
 import { useMenu } from "./menuState";
 import { hoverTick, pressTick } from "./menuSfx";
+import { QuickStartModal, shouldAutoShowQuickStart } from "../QuickStart";
+import { HistoryModal } from "../HistoryModal";
 import "../phone-menu.css";
 
-type Id = "create" | "join" | "solo" | "continue" | "settings" | "howto" | "credits" | "exit";
+type Id = "create" | "join" | "solo" | "continue" | "settings" | "quick" | "history" | "howto" | "credits" | "exit";
 interface Item {
   id: Id;
   label: string;
@@ -24,6 +26,8 @@ export function MainMenu() {
   const open = useMenu((s) => s.open);
   const setHot = useMenu((s) => s.setHot);
   const [note, setNote] = useState<string | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const items: Item[] = [
@@ -32,6 +36,8 @@ export function MainMenu() {
     { id: "solo", label: "Chơi một mình", hint: "Đấu với máy" },
     ...(save ? [{ id: "continue" as const, label: "Tiếp tục ván", hint: `Vòng ${save.round}` }] : []),
     { id: "settings", label: "Cài đặt", hint: "Âm thanh, đồ họa" },
+    { id: "quick", label: "Luật nhanh", hint: "30 giây là chơi được" },
+    { id: "history", label: "Lịch sử ván", hint: "Các ván đã chơi" },
     { id: "howto", label: "Hướng dẫn", hint: "Năm bước căn bản" },
     { id: "credits", label: "Ghi công", hint: "Tác giả, giấy phép" },
     { id: "exit", label: "Thoát", hint: "" },
@@ -40,6 +46,11 @@ export function MainMenu() {
   useEffect(() => {
     initSound(); // nạp âm thanh WebAudio (idempotent); nhạc nền do applyPrefs trong App quản lý
     refs.current[0]?.focus({ preventScroll: true });
+  }, []);
+
+  // Lần đầu vào game: hiện hướng dẫn 30 giây
+  useEffect(() => {
+    if (shouldAutoShowQuickStart()) setQuickOpen(true);
   }, []);
 
   // Phím mũi tên đổi nút; bỏ qua khi có hộp thoại mở
@@ -76,6 +87,12 @@ export function MainMenu() {
         break;
       case "settings":
         open("settings");
+        break;
+      case "quick":
+        setQuickOpen(true);
+        break;
+      case "history":
+        setHistoryOpen(true);
         break;
       case "howto":
         open("howto");
@@ -139,6 +156,15 @@ export function MainMenu() {
         <span>Dự án fan lấy cảm hứng từ Tolkien · phi thương mại</span>
       </footer>
       <Corners size={44} />
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      <QuickStartModal
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        onOpenFullRules={() => {
+          setQuickOpen(false);
+          open("howto");
+        }}
+      />
     </main>
   );
 }

@@ -1,10 +1,12 @@
 // Voice chat: the wire messages and the pure roster logic (who calls whom). No browser APIs in this file, so
 // scripts/voice-roster-test.ts can run it under node. The engine is src/net/voice.ts. See DESIGN-MULTIPLAYER.md, voice section.
 //
-// Topology: full mesh of PeerJS media calls among the seated humans (at most 4 seats, so at most 6 calls).
-// The host owns the roster: it knows every seat's PeerJS id and which players have joined voice, and it sends the
-// roster to the guests. Initiator rule: the LOWER seat calls the HIGHER seat, so no pair ever calls twice.
+// Topology: full mesh of PeerJS media calls among the seated humans (at most 6 seats, so at most 15 calls:
+// 6*5/2; each peer holds at most 5 calls). The host owns the roster: it knows every seat's PeerJS id and which
+// players have joined voice, and it sends the roster to the guests. Initiator rule: the LOWER seat calls the
+// HIGHER seat, so no pair ever calls twice.
 import type { LobbySeat } from "./lobbyTypes";
+import { MAX_PLAYERS } from "../game/limits";
 
 /** One seated human as the host sees it. `voice` is true when that player has joined voice (listen-only counts). */
 export interface VoiceSeatInfo {
@@ -20,8 +22,8 @@ export type VoiceWire =
 
 /** The PeerJS id is a short random string; anything longer is not one. */
 const MAX_PEER_ID = 64;
-/** A roster has at most one entry per seat (4). Anything bigger is not from this protocol. */
-const MAX_ROSTER = 4;
+/** A roster has at most one entry per seat (MAX_PLAYERS = 6). Anything bigger is not from this protocol. */
+const MAX_ROSTER = MAX_PLAYERS;
 
 export function encodeVoice(msg: VoiceWire): string {
   return JSON.stringify(msg);

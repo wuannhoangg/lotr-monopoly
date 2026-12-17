@@ -1,6 +1,10 @@
 // HUD: left player list (collapsible), top turn bar, bottom action bar (collapsible, icon buttons), top-right tools.
 // Layout choices are remembered per browser (uiPrefs.ts). Phone-sized screens start with the side panel folded.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TeamChip } from "./TeamChip";
+import { GameClockRow } from "./GameClock";
+import { EmoteDock } from "./Emotes";
+import { teamColor } from "./teamInfo";
 import { useStore } from "../store";
 import { currentPlayer, netWorth } from "../game/engine";
 import { JAIL_FINE, tileAt } from "../game/board";
@@ -61,14 +65,37 @@ export function Hud({
   // the debt banner waits for the move and rent cinematic that caused it (see useFxSettled)
   const debtReady = useFxSettled(game?.pending?.type === "debt");
   const [helpOpen, setHelpOpen] = useState(false);
-  const [leftOpen, setLeftOpen] = useUiFlag("left-open", () => !isSmallScreen());
+  const [leftOpen, setLeftOpen] = useUiFlag("left-open", () => {
+    // 5-6 thẻ đầy đủ không vừa chiều cao điện thoại ngang: mặc định dùng thẻ rút gọn (bấm mũi tên để mở)
+    const crowdedShortScreen = (useStore.getState().game?.players.length ?? 0) > 4 && globalThis.innerHeight <= 450;
+    return !isSmallScreen() && !crowdedShortScreen;
+  });
   const [barOpen, setBarOpen] = useUiFlag("bar-open", true);
+  const leftRef = useRef<HTMLDivElement>(null);
+  const activeId = game?.current ?? null;
+  const playerCount = game?.players.length ?? 0;
+  // Portrait phone: the player strip is a horizontal scroller, so bring the active player's card to its centre.
+  useEffect(() => {
+    const strip = leftRef.current;
+    if (!strip) return;
+    if (strip.scrollWidth <= strip.clientWidth + 1) return;
+    const card = strip.querySelector<HTMLElement>(".player-card.active");
+    if (!card) return;
+    const stripRect = strip.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const left = strip.scrollLeft + cardRect.left - stripRect.left - (stripRect.width - cardRect.width) / 2;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    strip.scrollTo({ left: Math.max(0, left), behavior: reduce ? "auto" : "smooth" });
+  }, [activeId, leftOpen, playerCount]);
   // voice: the speaking ring goes on the player whose seat is talking (seats map to player ids in network games)
   const speakingSeats = useVoice((s) => s.speakingSeats);
   const gameSeats = useLobby((s) => s.gameSeats);
   const v = useViewer();
   if (!game) return null;
   const cur = currentPlayer(game);
+  // Hạng theo tài sản ròng (người đã phá sản xếp cuối)
+  const worth = game.players.map((p) => (p.bankrupt ? -1 : netWorth(game, p)));
+  const rankOf = (id: number) => 1 + worth.filter((w) => w > worth[id]).length;
   const busy = !!game.pending || !!game.trade;
   // "my turn" is the viewer's: in a network game only the seat on turn sees the turn badge and may act
   const humanTurn = v.isMyTurn;
@@ -81,7 +108,7 @@ export function Hud({
   return (
     <>
       {/* Left player list: full cards, or a thin strip of avatars and cash when folded */}
-      <div className={"hud-left" + (leftOpen ? "" : " collapsed")}>
+      <div ref={leftRef} className={"hud-left" + (leftOpen ? "" : " collapsed")}>
         <div className="panel oak hud-title">
           {leftOpen && (
             <span className="hud-title-text">
@@ -110,15 +137,17 @@ export function Hud({
           const talking = gameSeats[p.id] !== undefined && speakingSeats.includes(gameSeats[p.id]);
           // "Bạn" marks the viewer's own card in a network game; "active" marks whose turn it is
           const isMe = v.isNet && v.id === p.id;
+          const teamId = game.teams?.[p.id];
           const cls =
             "panel player-card" +
+            (teamId !== undefined ? " has-team" : "") +
             (active ? " active" : "") +
             (isMe ? " is-me" : "") +
             (p.bankrupt ? " dead" : "") +
             (talking ? " voice-speaking" : "");
           if (!leftOpen) {
             return (
-              <div key={p.id} className={cls + " mini"} title={`${p.name}: ${money(p.cash)}${isMe ? ` · ${S.viewer.you}` : ""}`}>
+              <div key={p.id} className={cls + " mini"} style={teamId !== undefined ? ({ ["--team" as string]: teamColor(teamId) } as React.CSSProperties) : undefined} title={`${p.name}: ${money(p.cash)}${isMe ? ` · ${S.viewer.you}` : ""}`}>
                 <div className="avatar" style={{ borderColor: p.color }}>
                   {info.icon}
                 </div>
@@ -128,7 +157,7 @@ export function Hud({
             );
           }
           return (
-            <div key={p.id} className={cls}>
+            <div key={p.id} className={cls} style={teamId !== undefined ? ({ ["--team" as string]: teamColor(teamId) } as React.CSSProperties) : undefined}>
               <div className="avatar" style={{ borderColor: p.color }}>
                 {info.icon}
               </div>
@@ -155,7 +184,11 @@ export function Hud({
                     </span>
                   )}
                 </div>
-                <div className="player-cash">{money(p.cash)}</div>
+                <div className="player-cash">
+                  {money(p.cash)}
+                  {!p.bankrupt && <span className="player-rank" title="Hạng theo tài sản ròng">{`Hạng ${rankOf(p.id)}/${game.players.length}`}</span>}
+                  {teamId !== undefined && <TeamChip team={teamId} />}
+                </div>
                 <div className="player-sub">
                   {S.hud.netWorth} {money(netWorth(game, p))}
                   {p.jailCards > 0 && ` · ${S.hud.jailCards(p.jailCards)}`}
@@ -220,6 +253,7 @@ export function Hud({
 
       {/* Dưới thanh lượt: băng sự kiện thế giới, rồi băng nhiệm vụ Nhẫn và vị trí Nazgûl */}
       <div className="hud-stack">
+        <GameClockRow />
         <WorldEventBanner />
         <RingBanners />
         <DecisionBanner />
@@ -257,6 +291,7 @@ export function Hud({
         >
           <Icon name={muted ? "mute" : "sound"} size={18} />
         </button>
+        <EmoteDock className="in-tools" />
         <button className="panel mute-btn settings-btn" onClick={onSettings} title="Thiết lập" aria-label="Thiết lập">
           <Icon name="settings" size={18} />
         </button>

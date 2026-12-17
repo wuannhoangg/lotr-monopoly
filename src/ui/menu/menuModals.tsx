@@ -39,7 +39,7 @@ export function CreditsModal({ onClose }: { onClose: () => void }) {
             đủ và giấy phép từng mô hình nằm trong <code>public/CREDITS.md</code>.
           </p>
           <h4>Phông chữ</h4>
-          <p>Cinzel, Cinzel Decorative và Crimson Text, đăng tải qua Google Fonts và @fontsource (SIL Open Font License).</p>
+          <p>Alegreya SC, Alegreya và Alegreya Sans, đăng tải qua Google Fonts và @fontsource (SIL Open Font License).</p>
           <h4>Âm thanh</h4>
           <p>Toàn bộ âm thanh và nhạc nền được tổng hợp bằng WebAudio trong trình duyệt, không dùng file ngoài.</p>
           <h4>Thư viện</h4>

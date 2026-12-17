@@ -36,7 +36,8 @@ import { recruitableUnits, squadsTotal } from "./units";
 import { profileOf, type AiProfile, type AiWeights, type ProfileResolver } from "./aiWeights";
 import { buildCostOf, hasBuff, buffMult, RACE_ID, scoutsForFree } from "./buffs";
 import { battleModifiers } from "./war";
-import { worldRecruitMult, worldRentMult } from "./worldEvents";
+import { worldInvadeBlocked, worldRecruitMult, worldRentMult } from "./worldEvents";
+import { sameTeam } from "./teams";
 import type {
   Action,
   ColorGroup,
@@ -321,6 +322,7 @@ function decideSiege(
   w: AiWeights,
   jit: number,
 ): Action {
+  if (worldInvadeBlocked(s)) return { type: "payRent" };
   const t = s.tiles[pd.tile];
   const defender = s.players[pd.owner];
   const price = tileAt(pd.tile).price ?? 0;
@@ -408,7 +410,7 @@ function warAction(s: GameState, p: Player, rng: Rng, w: AiWeights): Action | nu
 }
 
 function rivalsOf(s: GameState, p: Player): Player[] {
-  return s.players.filter((q) => q.id !== p.id && !q.bankrupt);
+  return s.players.filter((q) => q.id !== p.id && !q.bankrupt && !sameTeam(s, p.id, q.id));
 }
 
 function maxBy<T>(xs: T[], key: (x: T) => number): T | undefined {
@@ -480,7 +482,14 @@ function spellTargetFor(s: GameState, p: Player, spell: SpellId, w: AiWeights): 
   const cast = (targetPlayer?: number, targetTile?: number): CastAction => ({ type: "cast", spell, targetPlayer, targetTile });
   const enemyTiles = s.tiles
     .map((t, i) => ({ t, i }))
-    .filter(({ t }) => t.owner !== null && t.owner !== p.id && t.protectedRounds === 0 && !s.players[t.owner].bankrupt)
+    .filter(
+      ({ t }) =>
+        t.owner !== null &&
+        t.owner !== p.id &&
+        !sameTeam(s, p.id, t.owner) &&
+        t.protectedRounds === 0 &&
+        !s.players[t.owner].bankrupt,
+    )
     .map(({ i }) => i);
   const bestEnemy = (pred: (i: number) => boolean, score: (i: number) => number): number | undefined => {
     let best: number | undefined;
@@ -745,6 +754,7 @@ function findWinWinTrade(s: GameState, p: Player, resolve: ProfileResolver): Act
     const sellerId = s.tiles[missing].owner!;
     const seller = s.players[sellerId];
     if (seller.bankrupt) continue;
+    if (sameTeam(s, p.id, sellerId)) continue;
     // Seller still holds other properties in this group: unwilling to sell cheaply, skip
     if (idxs.some((i) => i !== missing && s.tiles[i].owner === sellerId)) continue;
     const price = Math.ceil(((tileAt(missing).price ?? 0) * w.tradePremium) / 10) * 10;

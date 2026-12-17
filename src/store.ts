@@ -5,10 +5,12 @@ import { applyAction, createGame } from "./game/engine";
 import { nextAiAction } from "./game/ai";
 import { WORLD_EVENT_META } from "./game/worldEvents";
 import { tileAt } from "./game/board";
+import { MAX_PLAYERS, MIN_PLAYERS } from "./game/limits";
 import { fx } from "./fx/particles";
 import { wfDebug } from "./fx/wfStage";
 import { glowAt, ringWave, beamColumn, floatText } from "./fx/glow";
 import type { Action, GameEvent, GameState, Phase, PlayerConfig } from "./game/types";
+import type { GameRules } from "./game/rules";
 
 /** Graphics quality levels (applied to the 3D world through src/ui/settings.ts) */
 export type Quality = "low" | "med" | "high" | "auto";
@@ -49,7 +51,7 @@ interface Store {
   setFxBusy: (busy: boolean) => void;
   /** A saved, unfinished game exists in localStorage */
   hasSave: boolean;
-  newGame: (configs: PlayerConfig[], pieces?: number[]) => void;
+  newGame: (configs: PlayerConfig[], pieces?: number[], rules?: GameRules) => void;
   /** Resume the autosaved game. Returns false if there is no valid save. */
   continueGame: () => boolean;
   /** Back to the start screen. The game stays autosaved, so it can be continued later. */
@@ -192,7 +194,7 @@ function validTile(t: unknown): boolean {
 function validGame(g: unknown): g is GameState {
   if (!isObj(g)) return false;
   const players = g.players;
-  if (!Array.isArray(players) || players.length < 2 || players.length > 4 || !players.every(validPlayer)) return false;
+  if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS || !players.every(validPlayer)) return false;
   const tiles = g.tiles;
   if (!Array.isArray(tiles) || tiles.length !== 40 || !tiles.every(validTile)) return false;
   if (typeof g.phase !== "string" || !PHASES.includes(g.phase as Phase)) return false;
@@ -300,6 +302,8 @@ export function peekSave(): SaveSummary | null {
 // ------------------------------------------------------------------ run statistics (from the event stream)
 
 const CHRONICLE_MAX = 40;
+/** Giống redact.ts: câu dẫn thay cho sự kiện thế trận bị giấu. */
+const HIDDEN_NARRATE_TEXT = "Một thế trận đang được giữ kín.";
 
 /** Returns a new RunStats with the events of one action added. Never mutates `prev`. */
 function tally(prev: RunStats, g: GameState): RunStats {
@@ -309,7 +313,10 @@ function tally(prev: RunStats, g: GameState): RunStats {
   const chron = [...prev.chronicle];
   let winType = prev.winType;
   const name = (id: number | null | undefined) => (id === null || id === undefined ? "Ngân hàng" : (g.players[id]?.name ?? "?"));
-  const line = (text: string) => chron.push(`[V${g.turnNumber}] ${text}`);
+  const line = (text: string) => {
+    const entry = `[V${g.turnNumber}] ${text}`;
+    if (chron[chron.length - 1] !== entry) chron.push(entry); // bỏ dòng lặp liền nhau
+  };
 
   for (const e of g.events as GameEvent[]) {
     switch (e.type) {
@@ -351,6 +358,8 @@ function tally(prev: RunStats, g: GameState): RunStats {
         if (e.started) line(`${WORLD_EVENT_META[e.id].label} bắt đầu`);
         break;
       case "narrate":
+        // Lời dẫn thế trận bị che trong ván online chỉ để giữ nhịp sự kiện, không phải tin tức cho người xem
+        if (e.text === HIDDEN_NARRATE_TEXT) break;
         line(e.text);
         break;
       case "win":
@@ -461,13 +470,15 @@ export const useStore = create<Store>((set, get) => {
       cancelAI();
       set({ game, pieces, stats: freshStats(game.players.length), inspectedTile: null, wikiOpen: false });
     },
-    newGame: (configs, pieces) => {
+    newGame: (configs, pieces, rules) => {
       if (get().mode !== "local") return; // network games start from the lobby, never from the local start screen
       cancelAI();
       const game = createGame(
         configs.map((c, i) => ({ ...c, race: pieces?.[i] ?? c.race ?? i })),
         Math.random,
+        rules,
       );
+      game.startedAt = Date.now();
       const ids = configs.map((_, i) => pieces?.[i] ?? i);
       const stats = freshStats(configs.length);
       set({ pieces: ids, stats, game, inspectedTile: null, wikiOpen: false });

@@ -18,7 +18,8 @@ import {
 import { BOARD, mortgageValue } from "./board";
 import { emit, log } from "./ctx";
 import { addBuff, hasBuff } from "./buffs";
-import { WORLD_EVENT_IDS, startWorldEvent } from "./worldEvents";
+import { startWorldEvent, TIMED_WORLD_EVENT_IDS, WORLD_EVENT_IDS } from "./worldEvents";
+import { rulesOf } from "./rules";
 import type { GameState, Player, Rng } from "./types";
 
 /** Narrator lines (Vietnamese, Tolkien-flavoured). Picked at random, at most one per round. */
@@ -139,7 +140,8 @@ export function directorRoundStart(s: GameState, rng: Rng): void {
 
   // No director or card event for a while: a random world event
   if (!s.worldEvent && turn - s.director.lastEventTurn >= DIRECTOR_QUIET_ROUNDS) {
-    const id = WORLD_EVENT_IDS[Math.floor(rng() * WORLD_EVENT_IDS.length)];
+    const pool = rulesOf(s).gameMinutes !== null ? TIMED_WORLD_EVENT_IDS : WORLD_EVENT_IDS;
+    const id = pool[Math.floor(rng() * pool.length)];
     startWorldEvent(s, id);
   }
 

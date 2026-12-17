@@ -5,7 +5,6 @@ import {
   canBuild,
   canMortgage,
   canSellHouse,
-  currentPlayer,
   netWorth,
   ownedTiles,
   rentOf,
@@ -26,42 +25,9 @@ import { Corners } from "./Ornaments";
 import { useFxSettled } from "./useFxSettled";
 import { useViewer } from "./viewer";
 import "./phone-modals.css";
+export { BuyModal } from "./BuyModal";
 
 // ---------------------------------------------------------------- Mua đất
-
-export function BuyModal() {
-  const game = useStore((s) => s.game);
-  const dispatch = useStore((s) => s.dispatch);
-  const v = useViewer();
-  const ready = useFxSettled(game?.pending?.type === "buy");
-  // only the player who must decide sees the panel (a network friend's purchase is not shown here)
-  if (!game || game.pending?.type !== "buy" || !ready || !v.isMyDecision) return null;
-  const cur = currentPlayer(game);
-  const t = tileAt(game.pending.tile);
-  return (
-    <div className="modal-mask">
-      <div className="panel modal">
-        <Corners />
-        <h3>{S.buy.title}</h3>
-        <PropertyCard game={game} index={t.index} />
-        <p className="modal-line">
-          {S.buy.price} <b className="gold-text">{money(t.price ?? 0)}</b> · {S.buy.yourGold}{" "}
-          {money(cur.cash)}
-        </p>
-        <div className="btn-row">
-          <button
-            className="primary"
-            disabled={cur.cash < (t.price ?? 0)}
-            onClick={() => dispatch({ type: "buy" })}
-          >
-            {S.buy.buy}
-          </button>
-          <button onClick={() => dispatch({ type: "declineBuy" })}>{S.buy.decline}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------- Đấu giá
 
@@ -78,36 +44,45 @@ export function AuctionModal() {
   const myTurn = turnPlayer && !turnPlayer.isAI;
   const me = myTurn ? turnPlayer : null;
   return (
-    <div className="modal-mask">
-      <div className="panel modal">
+    <div className="modal-mask buy-modal-mask">
+      <div className="panel modal buy-modal auction-modal" aria-label={S.auction.title(t.name)}>
         <Corners />
-        <h3>🔨 {S.auction.title(t.name)}</h3>
-        <PropertyCard game={game} index={a.tile} />
-        <p className="modal-line">
-          {S.auction.currentBid}:{" "}
-          <b className="gold-text">{a.bid > 0 ? money(a.bid) : S.auction.none}</b>
-          {a.bidder !== null && ` (${game.players[a.bidder].name})`}
-        </p>
-        <p className="modal-line">
-          {S.auction.turnToBid} <b style={{ color: turnPlayer?.color }}>{turnPlayer?.name}</b>
-          {!myTurn && S.auction.waiting}
-        </p>
+        <div className="buy-modal-title">
+          <h3>🔨 {S.auction.title(t.name)}</h3>
+        </div>
+        {/* thẻ đất cuộn riêng; giá hiện tại và nút trả giá luôn nằm trong khung nhìn (cùng bố cục với BuyModal) */}
+        <div className="buy-modal-scroll">
+          <PropertyCard game={game} index={a.tile} />
+        </div>
+        <div className="buy-decision auction-lines">
+          <p className="modal-line">
+            {S.auction.currentBid}:{" "}
+            <b className="gold-text">{a.bid > 0 ? money(a.bid) : S.auction.none}</b>
+            {a.bidder !== null && ` (${game.players[a.bidder].name})`}
+          </p>
+          <p className="modal-line">
+            {S.auction.turnToBid} <b style={{ color: turnPlayer?.color }}>{turnPlayer?.name}</b>
+            {!myTurn && S.auction.waiting}
+          </p>
+        </div>
         {me && (
-          <div className="btn-row">
-            <button
-              className="primary"
-              disabled={me.cash < a.bid + AUCTION_INCREMENT}
-              onClick={() => dispatch({ type: "auctionBid", amount: a.bid + AUCTION_INCREMENT })}
-            >
-              {S.auction.bid(a.bid + AUCTION_INCREMENT)}
-            </button>
-            <button
-              disabled={me.cash < a.bid + 50}
-              onClick={() => dispatch({ type: "auctionBid", amount: a.bid + 50 })}
-            >
-              {S.auction.bid(a.bid + 50)}
-            </button>
-            <button onClick={() => dispatch({ type: "auctionPass" })}>{S.auction.pass}</button>
+          <div className="buy-modal-actions">
+            <div className="btn-row buy-action-row">
+              <button
+                className="primary"
+                disabled={me.cash < a.bid + AUCTION_INCREMENT}
+                onClick={() => dispatch({ type: "auctionBid", amount: a.bid + AUCTION_INCREMENT })}
+              >
+                {S.auction.bid(a.bid + AUCTION_INCREMENT)}
+              </button>
+              <button
+                disabled={me.cash < a.bid + 50}
+                onClick={() => dispatch({ type: "auctionBid", amount: a.bid + 50 })}
+              >
+                {S.auction.bid(a.bid + 50)}
+              </button>
+              <button onClick={() => dispatch({ type: "auctionPass" })}>{S.auction.pass}</button>
+            </div>
           </div>
         )}
       </div>

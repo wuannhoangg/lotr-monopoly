@@ -1,10 +1,28 @@
 // Global world events: a rule modifier active for WORLD_EVENT_ROUNDS rounds (DESIGN-MECHANICS-2.md WP-A, section 4).
 // Pure TS. Mutates the GameState in place and emits `worldEvent` events (started=true on start, false on end).
-import { WORLD_WAR_LOSS_CAP_BONUS, WORLD_EVENT_ROUNDS, WORLD_HARVEST_RENT_MULT, WORLD_MOON_SPELL_DISCOUNT, WORLD_WAR_RECRUIT_MULT, WORLD_WINTER_RENT_MULT, WORLD_WINTER_STEP_DELTA } from "./balance";
+import {
+  WORLD_EVENT_ROUNDS,
+  WORLD_EVENT_ROUNDS_BY_ID,
+  WORLD_FESTIVAL_GO_BONUS,
+  WORLD_HARVEST_RENT_MULT,
+  WORLD_MOON_SPELL_DISCOUNT,
+  WORLD_WAR_LOSS_CAP_BONUS,
+  WORLD_WAR_RECRUIT_MULT,
+  WORLD_WINTER_RENT_MULT,
+  WORLD_WINTER_STEP_DELTA,
+} from "./balance";
+import { BOARD, mortgageValue } from "./board";
 import { emit, log } from "./ctx";
 import type { GameState, WorldEventId } from "./types";
 
 export const WORLD_EVENT_IDS: readonly WorldEventId[] = ["winter", "harvest", "war", "darkness", "moonlight"];
+/** The director's pool for timed games. Keep WORLD_EVENT_IDS unchanged for standard rules. */
+export const TIMED_WORLD_EVENT_IDS: readonly WorldEventId[] = [
+  ...WORLD_EVENT_IDS,
+  "festival",
+  "shield",
+  "eruption",
+];
 
 export const WORLD_EVENT_META: Record<WorldEventId, { label: string; desc: string }> = {
   winter: {
@@ -27,14 +45,74 @@ export const WORLD_EVENT_META: Record<WorldEventId, { label: string; desc: strin
     label: "Trăng sáng",
     desc: `Mọi phép thuật rẻ hơn ${WORLD_MOON_SPELL_DISCOUNT} vàng.`,
   },
+  festival: {
+    label: "Lễ hội Hobbiton",
+    desc: `Mỗi lần qua Khởi hành nhận thêm ${WORLD_FESTIVAL_GO_BONUS} vàng.`,
+  },
+  shield: {
+    label: "Hiệp ước Elrond",
+    desc: "Không ai được xâm lược ô của người khác.",
+  },
+  eruption: {
+    label: "Orodruin phun trào",
+    desc: "Khi bắt đầu, ô đường có nhiều nhà nhất của người dẫn đầu mất 1 nhà.",
+  },
 };
 
-/** Starts (or replaces) a world event for WORLD_EVENT_ROUNDS rounds. Counts as a director event. */
+function eventRounds(id: WorldEventId): number {
+  return id in WORLD_EVENT_ROUNDS_BY_ID
+    ? WORLD_EVENT_ROUNDS_BY_ID[id as keyof typeof WORLD_EVENT_ROUNDS_BY_ID]
+    : WORLD_EVENT_ROUNDS;
+}
+
+function netWorth(s: GameState, playerId: number): number {
+  const p = s.players[playerId];
+  let worth = p.cash;
+  s.tiles.forEach((ts, i) => {
+    if (ts.owner !== playerId) return;
+    worth += mortgageValue(i);
+    const tile = BOARD[i];
+    if (tile.kind === "street") worth += (Math.min(ts.houses, 5) * (tile.houseCost ?? 0)) / 2;
+  });
+  return worth;
+}
+
+function triggerEruption(s: GameState): void {
+  const leaders = s.players
+    .filter((p) => !p.bankrupt)
+    .map((p) => ({ p, worth: netWorth(s, p.id) }))
+    .sort((a, b) => b.worth - a.worth || a.p.id - b.p.id);
+  const leader = leaders[0]?.p;
+  if (!leader) {
+    log(s, "🌋 Orodruin phun trào, nhưng không còn người chơi sống sót.");
+    return;
+  }
+  let target: number | null = null;
+  for (const tile of BOARD) {
+    if (tile.kind !== "street") continue;
+    const ts = s.tiles[tile.index];
+    if (ts.owner !== leader.id || ts.houses <= 0) continue;
+    if (target === null || ts.houses > s.tiles[target].houses || (ts.houses === s.tiles[target].houses && tile.index < target)) {
+      target = tile.index;
+    }
+  }
+  if (target === null) {
+    log(s, `🌋 Orodruin phun trào, nhưng ${leader.name} không có nhà để phá hủy.`);
+    return;
+  }
+  s.tiles[target].houses -= 1;
+  emit(s, { type: "sellBuilding", player: leader.id, tile: target, level: s.tiles[target].houses });
+  log(s, `🌋 Orodruin phun trào: ${leader.name} mất 1 nhà tại ${BOARD[target].name}.`);
+}
+
+/** Starts (or replaces) a world event for its configured duration. Counts as a director event. */
 export function startWorldEvent(s: GameState, id: WorldEventId): void {
-  s.worldEvent = { id, roundsLeft: WORLD_EVENT_ROUNDS };
+  const rounds = eventRounds(id);
+  s.worldEvent = { id, roundsLeft: rounds };
   s.director.lastEventTurn = s.turnNumber;
-  emit(s, { type: "worldEvent", id, roundsLeft: WORLD_EVENT_ROUNDS, started: true });
-  log(s, `🌍 Sự kiện thế giới: ${WORLD_EVENT_META[id].label}! ${WORLD_EVENT_META[id].desc} (${WORLD_EVENT_ROUNDS} vòng)`);
+  emit(s, { type: "worldEvent", id, roundsLeft: rounds, started: true });
+  log(s, `🌍 Sự kiện thế giới: ${WORLD_EVENT_META[id].label}! ${WORLD_EVENT_META[id].desc} (${rounds} vòng)`);
+  if (id === "eruption") triggerEruption(s);
 }
 
 /** Called at every round change: the active event loses one round and ends at zero. */
@@ -83,4 +161,14 @@ export function worldNazgulDouble(s: GameState): boolean {
 /** Extra per-round loss share for both sides in battles (war: +WORLD_WAR_LOSS_CAP_BONUS) */
 export function worldBattleLossBonus(s: GameState): number {
   return activeId(s) === "war" ? WORLD_WAR_LOSS_CAP_BONUS : 0;
+}
+
+/** Extra gold added to the base pass-Go salary while the festival is active. */
+export function worldFestivalGoBonus(s: GameState): number {
+  return activeId(s) === "festival" ? WORLD_FESTIVAL_GO_BONUS : 0;
+}
+
+/** The Elrond treaty makes every pending invasion illegal while active. */
+export function worldInvadeBlocked(s: GameState): boolean {
+  return activeId(s) === "shield";
 }

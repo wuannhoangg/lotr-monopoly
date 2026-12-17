@@ -78,7 +78,7 @@ function makeLabelTexture(text: string): THREE.CanvasTexture {
     x.fill();
     x.stroke();
     x.fillStyle = "#ffe9a8";
-    x.font = '700 54px "Cinzel", "Times New Roman", serif';
+    x.font = '700 54px "Alegreya SC", "Times New Roman", serif';
     x.textAlign = "center";
     x.textBaseline = "middle";
     x.fillText(text, 256, 66);

@@ -5,6 +5,13 @@
    Selectors are doubled (.setup-screen.setup-screen) because this file is imported from Setup.tsx, before the
    global index.css / phone.css in the bundle. */
 
+/* Race cards already claimed by another seat are disabled while a free race remains. */
+.setup-screen .piece-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: saturate(0.55);
+}
+
 @media (max-height: 500px) and (orientation: landscape) {
   .setup-screen.setup-screen {
     height: 100dvh;

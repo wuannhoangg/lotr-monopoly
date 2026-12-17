@@ -387,6 +387,9 @@
     gap: 4px;
     margin: 3px 0;
   }
+  .modal-mask .modal.modal.gameover .go-table-wrap {
+    max-height: 42vh;
+  }
   .modal-mask .modal.modal.gameover .go-stat {
     gap: 0;
     padding: 2px 2px;

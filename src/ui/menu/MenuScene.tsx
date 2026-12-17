@@ -42,7 +42,7 @@ function FrameLimiter({ fps }: { fps: number }) {
   return null;
 }
 
-/** Chữ khắc trên nhẫn (Black Speech, dòng văn bản nổi tiếng trong sách). Hai dòng chữ lấp kín vòng tube. Vẽ lại sau khi font Cinzel nạp xong. */
+/** Chữ khắc trên nhẫn (Black Speech, dòng văn bản nổi tiếng trong sách). Hai dòng chữ lấp kín vòng tube. Vẽ lại sau khi font Alegreya SC nạp xong. */
 function inscriptionTexture(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 2048;
@@ -60,15 +60,15 @@ function inscriptionTexture(): THREE.CanvasTexture {
     g.textAlign = "center";
     g.textBaseline = "middle";
     rows.forEach((text, i) => {
-      g.font = "700 100px Cinzel, serif";
+      g.font = "700 100px Alegreya SC, serif";
       const w = g.measureText(text).width;
-      g.font = `700 ${Math.floor((100 * c.width * 0.97) / w)}px Cinzel, serif`;
+      g.font = `700 ${Math.floor((100 * c.width * 0.97) / w)}px Alegreya SC, serif`;
       g.fillText(text, c.width / 2, 66 + i * 124);
     });
     tex.needsUpdate = true;
   };
   draw();
-  void document.fonts?.load("700 100px Cinzel").then(draw).catch(() => undefined);
+  void document.fonts?.load("700 100px Alegreya SC").then(draw).catch(() => undefined);
   return tex;
 }
 

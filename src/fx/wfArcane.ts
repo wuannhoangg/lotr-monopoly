@@ -116,7 +116,7 @@ const texHeart = () =>
   });
 const texZ = () =>
   tex("z", (g) => {
-    g.font = '700 100px Cinzel, "Times New Roman", serif';
+    g.font = '700 100px Alegreya SC, "Times New Roman", serif';
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillStyle = "#ffffff";

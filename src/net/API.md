@@ -23,8 +23,8 @@ import type { LobbySeat, LobbyStatus, LobbyView } from "../net/lobbyStore";
 | `roomCode` | `string \| null` | 5 chars, e.g. `"K7QX2"`. Show with `formatRoomCode` ("K7Q-X2") |
 | `error` | `string \| null` | fatal message (status `error` or `closed`), Vietnamese |
 | `notice` | `string \| null` | transient message (refused action, player left). Show it, then call `dismissNotice()` |
-| `mySeat` | `number \| null` | my seat index 0..3 in the lobby |
-| `seats` | `LobbySeat[]` (always 4) | see below |
+| `mySeat` | `number \| null` | my seat index 0..5 in the lobby (max `MAX_PLAYERS` = 6) |
+| `seats` | `LobbySeat[]` (always 6) | see below |
 | `settings` | `{ difficulty: 0\|1\|2; seed? }` | default AI difficulty (`seed` is never sent to clients) |
 | `hostName` | `string` | |
 | `gameSeats` | `number[]` | player id (game index) -> seat index. Filled when the game starts |
@@ -36,7 +36,7 @@ import type { LobbySeat, LobbyStatus, LobbyView } from "../net/lobbyStore";
   personality?: "warrior"|"merchant"|"mage"|"turtle"; difficulty?: 0|1|2;
   ready: boolean; connected: boolean; peerId?: string /* host only */ }
 ```
-The host is always seat 0 (`kind: "human"`, `ready: true`). Races are unique across seats.
+The host is always seat 0 (`kind: "human"`, `ready: true`). Races are unique while fewer than all 5 races are taken; with 6 filled seats a duplicate is allowed (one of the 5 races is repeated). Teams: 4 players = 2 đấu 2, 6 players = 3 đấu 3 (`teamModeSupported`/`teamModeLabel` from `src/game/teams.ts`); any other count turns the teams rule off for that match and sets `notice`.
 
 ## Actions (`useLobby.getState()` or from the hook)
 
@@ -54,7 +54,7 @@ The host is always seat 0 (`kind: "human"`, `ready: true`). Races are unique acr
 | `hostSetSeat(i, { kind: "open"\|"ai", personality?, difficulty? })` | host | `"human"` is not accepted; a seated human must be kicked first. Refusals go to `notice`. |
 | `hostKick(i)` | host | lobby only. The kicked client gets `error`-style "kicked" through `closed`. |
 | `hostSetDifficulty(d)` | host | default difficulty for AI seats without their own. |
-| `hostStart()` | host | needs 2 to 4 filled seats and all humans ready. Otherwise sets `notice` (e.g. "Cần ít nhất 2 người chơi."). On success `status` becomes `playing` and the game store gets the first state. |
+| `hostStart()` | host | needs 2 to 6 filled seats and all humans ready. Otherwise sets `notice` (e.g. "Cần ít nhất 2 người chơi."). On success `status` becomes `playing` and the game store gets the first state. If `rules.teams` is on and the filled count is not 4 or 6, teams are disabled for the match and a `notice` says so. |
 | `dismissNotice()` | anyone | clears `notice`. |
 | `clearError()` | anyone | after `closed` / `error`: back to `idle`. |
 
@@ -85,7 +85,8 @@ Ends in `closed` (host left, kicked, room closed, host silent 10 s, host not bac
 ## Limits
 
 - No host migration. A host that closes its tab ends the room. A host that reloads its tab gets the room back (same tab only, from sessionStorage). Clients wait 15 s for the host to return, then the room closes.
-- Seats: a lost link (lobby or game) keeps the seat 30 s (grace). A seated peer silent for max(12 s, 4 ping intervals) counts as lost. In a game the seat then becomes an AI.
+- Seats: the table always has 6 seats (indices 0..5, `SEAT_COUNT = MAX_PLAYERS` in `src/game/limits.ts`); a 7th join is refused (`NET_TEXT.full`). A lost link (lobby or game) keeps the seat 30 s (grace). A seated peer silent for max(12 s, 4 ping intervals) counts as lost. In a game the seat then becomes an AI.
+- A saved host room from before the 6-seat change (4 seats) is discarded silently: `loadHostSnapshot` returns `undefined`, so the tab opens as if no room was saved.
 - A token holder can take over a seat still marked connected (the tab reloaded before the old link was noticed).
 - Seat tokens live in sessionStorage: a new tab cannot take over a seat.
 - Rooms are not secret: anyone with the code can join while the lobby is open.
@@ -105,7 +106,7 @@ Ends in `closed` (host left, kicked, room closed, host silent 10 s, host not bac
 
 ## Voice chat (`voice.ts`, `voiceRoster.ts`, `voiceStore.ts`)
 
-PeerJS rooms only: the voice calls use the room's raw `Peer` (`room.peer`). On `?net=trystero` the controls are disabled and say why. Design, limits and the test results: DESIGN-MULTIPLAYER.md, section 10c.
+PeerJS rooms only: the voice calls use the room's raw `Peer` (`room.peer`). On `?net=trystero` the controls are disabled and say why. Design, limits and the test results: DESIGN-MULTIPLAYER.md, section 10c. Roster cap is `MAX_PLAYERS` = 6; voice uses a full mesh for up to 6 seats (15 calls, 5 per peer).
 
 State: `useVoice` (zustand, `src/net/voiceStore.ts`), read by `ui/VoicePanel.tsx` and by the speaking rings (`Hud.tsx`, `menu/Lobby.tsx`).
 

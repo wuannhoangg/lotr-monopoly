@@ -9,6 +9,9 @@ import type { ChatEvent, LinkInfo, LobbySeat, LobbyView } from "./lobbyTypes";
 import { LINK_OK } from "./lobbyTypes";
 import { clearRejoin, clearSessionRejoin, DEFAULT_TIMING, LINK_BACK_CHIP_MS, loadRejoin, saveRejoin, type GameSink, type NetTiming } from "./session";
 import { hostPhase, RetryClock, type HostWatchLimits } from "./lifecycle";
+import { registerEmoteSender, showEmote, unregisterEmoteSender } from "./emotes";
+import { DEFAULT_RULES, normalizeRules } from "../game/rules";
+import { MAX_PLAYERS, MIN_PLAYERS } from "../game/limits";
 
 export interface ClientOptions {
   view: (patch: Partial<LobbyView>) => void;
@@ -217,6 +220,17 @@ export class NetClient {
     return true;
   }
 
+  /** Sends a fixed emote to the host; the host validates and relays it. */
+  sendEmote(id: string): boolean {
+    if (this.closed || !this.welcomed) return false;
+    if (!this.hostPeer) {
+      this.view({ notice: NET_TEXT.hostLost });
+      return false;
+    }
+    this.room.send(this.hostPeer, encode({ v: 1, t: "emote", id }));
+    return true;
+  }
+
   /** Leaves the room on purpose. In a game the host hands the seat to an AI at once. Clears the rejoin token. */
   async leave(): Promise<void> {
     if (this.closed) return;
@@ -273,6 +287,7 @@ export class NetClient {
           this.joinTimer = null;
         }
         this.applyLobby(msg.lobby, msg.seat);
+        registerEmoteSender(this, msg.seat, (id) => this.sendEmote(id));
         // status must leave "joining" here, or the join screen stays busy and the lobby never shows
         this.view({ status: this.started ? "playing" : "lobby", role: "client", roomCode: this.code, error: null, mySeat: msg.seat });
         this.joinWaiter?.resolve();
@@ -317,6 +332,9 @@ export class NetClient {
       case "chatHistory":
         this.onChatFn?.({ type: "history", msgs: msg.msgs });
         break;
+      case "emote":
+        showEmote(msg.seat, msg.id);
+        break;
     }
   }
 
@@ -324,7 +342,7 @@ export class NetClient {
     const seats: LobbySeat[] = lobby.seats.map((seat) => ({ ...seat }));
     const patch: Partial<LobbyView> = {
       seats,
-      settings: { difficulty: lobby.difficulty },
+      settings: { difficulty: lobby.difficulty, rules: normalizeRules(lobby.rules ?? DEFAULT_RULES) },
       hostName: lobby.hostName,
       gameSeats: [...lobby.gameSeats],
     };
@@ -495,6 +513,7 @@ export class NetClient {
     this.helloTimer = null;
     if (this.joinTimer) clearTimeout(this.joinTimer);
     this.unsubs.forEach((u) => u());
+    unregisterEmoteSender(this);
     this.sink.setDispatch(null);
     this.sink.reset();
     await this.room.leave().catch(() => {});
@@ -508,8 +527,8 @@ function isGameLike(x: unknown): x is GameState {
   const g = x as Partial<GameState>;
   return (
     Array.isArray(g.players) &&
-    g.players.length >= 2 &&
-    g.players.length <= 4 &&
+    g.players.length >= MIN_PLAYERS &&
+    g.players.length <= MAX_PLAYERS &&
     Array.isArray(g.tiles) &&
     g.tiles.length === 40 &&
     typeof g.phase === "string" &&

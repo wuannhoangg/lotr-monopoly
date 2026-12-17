@@ -199,7 +199,7 @@ export function floatText(x: number, y: number, z: number, text: string, color =
   const g = c.getContext("2d");
   if (g) {
     g.clearRect(0, 0, c.width, c.height);
-    g.font = '700 84px Cinzel, "Times New Roman", serif';
+    g.font = '700 84px Alegreya SC, "Times New Roman", serif';
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.lineWidth = 16;
@@ -209,9 +209,9 @@ export function floatText(x: number, y: number, z: number, text: string, color =
     g.fillText(text, 256, 68);
     tex.needsUpdate = true;
   }
-  // Cinzel may still be loading the first time: redraw once it is ready
+  // Alegreya SC may still be loading the first time: redraw once it is ready
   if (typeof document !== "undefined" && document.fonts) {
-    document.fonts.load('700 84px Cinzel').then(() => {
+    document.fonts.load('700 84px Alegreya SC').then(() => {
       if (!g) return;
       g.clearRect(0, 0, c.width, c.height);
       g.strokeText(text, 256, 68);

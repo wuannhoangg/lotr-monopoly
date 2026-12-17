@@ -62,7 +62,7 @@ function heroScale(role: ModelRole): number {
 }
 
 /** Whole-piece scale: large and distinct on phone screens while keeping tile cards readable. */
-const PIECE_SCALE = 0.9;
+export const PIECE_SCALE = 0.9;
 
 export const PIECE_SIZE = 1; // kept for API compatibility: models are already sized to HERO_HEIGHT
 
@@ -166,10 +166,12 @@ export function Piece({
   player,
   slot,
   pieceId,
+  crowdScale = 1,
 }: {
   player: Player;
   slot: number;
   pieceId: number;
+  crowdScale?: number;
 }) {
   const role = HERO_ROLES[(player.race ?? pieceId) % HERO_ROLES.length];
   const weaponCfg = HAND[(player.race ?? pieceId) % HAND.length];
@@ -484,6 +486,18 @@ export function Piece({
     slotTweenRef.current?.kill();
   }, []);
 
+  // Shrink smoothly when several pieces share a tile so their base discs stay apart.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const target = PIECE_SCALE * crowdScale;
+    gsap.killTweensOf(root.scale);
+    gsap.to(root.scale, { x: target, y: target, z: target, duration: 0.25, ease: "power2.out" });
+    return () => {
+      gsap.killTweensOf(root.scale);
+    };
+  }, [crowdScale]);
+
   useFrame((state, dt) => {
     const t = state.clock.elapsedTime;
     const ph = player.id * 1.7;
@@ -566,7 +580,7 @@ export function Piece({
       <group
         ref={rootRef}
         position={[initialAnchorRef.current.x, BASE_Y, initialAnchorRef.current.z]}
-        scale={PIECE_SCALE}
+        scale={PIECE_SCALE * crowdScale}
       >
         {/* owner-coloured base disc, resting on the tile plate (root y = feet on the plate) */}
         <mesh position={[0, 0.03, 0]}>

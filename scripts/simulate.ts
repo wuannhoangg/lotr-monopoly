@@ -1,6 +1,6 @@
-// Headless simulation: 4 AI players play full games. Checks the structural invariants after EVERY action and
+// Headless simulation: 2..6 AI players play full games. Checks the structural invariants after EVERY action and
 // prints aggregate war/ring statistics.
-// Usage: npm run simulate -- [seed] [games]
+// Usage: npm run simulate -- [seed] [games] [difficulty] [--rules=standard|quick] [--players=2..6] [--teams]
 
 import { createGame, applyAction, netWorth, currentPlayer } from "../src/game/engine";
 import { nextAiAction } from "../src/game/ai";
@@ -8,7 +8,12 @@ import { armyCapacity, garrisonCapacity } from "../src/game/war";
 import { armyTotal } from "../src/game/hero";
 import { squadsTotal } from "../src/game/units";
 import { PERSONALITY_ORDER } from "../src/game/aiWeights";
+import { RULE_PRESETS, type GameRules } from "../src/game/rules";
+import { teamModeLabel, teamModeSupported } from "../src/game/teams";
+import { MAX_PLAYERS, MIN_PLAYERS } from "../src/game/limits";
 import type { Action, AiDifficulty, GameEvent, GameState, Rng } from "../src/game/types";
+
+const AI_NAMES = ["AI·Đỏ", "AI·Lam", "AI·Vàng", "AI·Tím", "AI·Ngọc", "AI·Hồng"];
 
 /** Reproducible pseudo-random number generator (mulberry32) */
 function makeRng(seed: number): Rng {
@@ -27,7 +32,7 @@ const MAX_NO_EVENT_RUN = 300; // consecutive actions without any event = refused
 const MAX_ROUNDS = 300; // safety net: longer games are judged by net worth (reported separately)
 const MAX_SKIP_GAP = 8; // a living player must get a turn at least every 8 rounds
 
-type Ending = "ring" | "bankrupt" | "rounds";
+type Ending = "ring" | "bankrupt" | "timeUp" | "rounds";
 
 interface GameStats {
   actions: number;
@@ -46,6 +51,8 @@ interface GameStats {
   recruits: number;
   bankruptcies: number;
   ended: Ending;
+  reason?: string;
+  winnerTeam?: number | null;
 }
 
 /** Structural invariants that must hold after every action. Throws on the first violation. */
@@ -145,17 +152,17 @@ function countEvent(stats: GameStats, ev: GameEvent): void {
   }
 }
 
-function simulate(seed: number): { winner: string; stats: GameStats; logTail: string[] } {
+function simulate(seed: number, rules: GameRules, quickMaxTurns: number, playerCount: number): { winner: string; winnerPlayer: number | null; stats: GameStats; logTail: string[] } {
   const rng = makeRng(seed);
-  // AI seats: personality round-robin (Chiến binh, Thương gia, Pháp sư, Thủ thành), difficulty from argv[4] (default 1)
+  // AI seats: personality round-robin (Chiến binh, Thương gia, Pháp sư, Thủ thành), difficulty from argv[3] (default 1)
   let state: GameState = createGame(
-    [
-      { name: "AI·Đỏ", isAI: true },
-      { name: "AI·Lam", isAI: true },
-      { name: "AI·Vàng", isAI: true },
-      { name: "AI·Tím", isAI: true },
-    ].map((c, i) => ({ ...c, ai: { personality: PERSONALITY_ORDER[i], difficulty: DIFFICULTY }})),
+    Array.from({ length: playerCount }, (_, i) => ({
+      name: AI_NAMES[i % AI_NAMES.length],
+      isAI: true,
+      ai: { personality: PERSONALITY_ORDER[i % PERSONALITY_ORDER.length], difficulty: DIFFICULTY },
+    })),
     rng,
+    rules,
   );
   checkInvariants(state, seed, null);
 
@@ -187,6 +194,15 @@ function simulate(seed: number): { winner: string; stats: GameStats; logTail: st
       throw new Error(`vượt ${MAX_ACTIONS} hành động (kẹt): seed=${seed} pending=${JSON.stringify(state.pending)}`);
     }
     if (state.turnNumber > MAX_ROUNDS) break; // overlong: judged by net worth below
+
+    if (rules.preset === "quick" && state.turnNumber > quickMaxTurns) {
+      const next = applyAction(state, { type: "timeUp" }, rng);
+      checkInvariants(next, seed, { type: "timeUp" });
+      for (const ev of next.events) countEvent(stats, ev);
+      state = next;
+      stats.actions++;
+      break;
+    }
 
     const action = nextAiAction(state, rng);
     if (!action) {
@@ -240,7 +256,10 @@ function simulate(seed: number): { winner: string; stats: GameStats; logTail: st
   }
 
   stats.rounds = state.turnNumber;
-  if (state.phase === "gameover") stats.ended = endedByRing ? "ring" : "bankrupt";
+  if (state.phase === "gameover") {
+    stats.ended = state.winReason === "timeUp" ? "timeUp" : endedByRing ? "ring" : "bankrupt";
+    stats.reason = state.winReason ?? (endedByRing ? "ring" : "bankrupt");
+  }
 
   let winnerName: string;
   if (state.winner !== null) {
@@ -248,20 +267,44 @@ function simulate(seed: number): { winner: string; stats: GameStats; logTail: st
   } else {
     const alive = state.players.filter((p) => !p.bankrupt);
     const richest = alive.sort((a, b) => netWorth(state, b) - netWorth(state, a))[0];
-    winnerName = `${richest.name} (quá giờ, xét theo tài sản ròng)`;
+    winnerName = `${richest.name} (quá giới hạn mô phỏng, xét theo tài sản ròng)`;
   }
-  return { winner: winnerName, stats, logTail: state.log.slice(-8) };
+  stats.winnerTeam = state.winnerTeam ?? null;
+  return { winner: winnerName, winnerPlayer: state.winner, stats, logTail: state.log.slice(-8) };
 }
 
-const seed = Number(process.argv[2] ?? Date.now() % 100000);
-const games = Number(process.argv[3] ?? 1);
-const DIFFICULTY = Number(process.argv[4] ?? 1) as AiDifficulty;
+const args = process.argv.slice(2);
+const rulesArg = args.find((arg) => arg.startsWith("--rules="));
+const rulesName = rulesArg?.slice("--rules=".length) ?? (args[args.indexOf("--rules") + 1] ?? "standard");
+const playersArg = args.find((arg) => arg.startsWith("--players="));
+const playersRaw = Number(playersArg?.slice("--players=".length) ?? (args[args.indexOf("--players") + 1] ?? 4));
+if (!Number.isInteger(playersRaw) || playersRaw < MIN_PLAYERS || playersRaw > MAX_PLAYERS) {
+  console.error(`--players phải là số nguyên từ ${MIN_PLAYERS} đến ${MAX_PLAYERS} (nhận ${playersArg ?? "?"})`);
+  process.exit(1);
+}
+const PLAYERS = playersRaw;
+const teamsRequested = args.includes("--teams");
+const teamsActive = teamsRequested && teamModeSupported(PLAYERS);
+const rules = { ...RULE_PRESETS[rulesName === "quick" ? "quick" : "standard"], teams: teamsActive };
+const maxTurnsArg = args.find((arg) => arg.startsWith("--max-turns="));
+const quickMaxTurns = Number(maxTurnsArg?.slice("--max-turns=".length) ?? 160);
+const positional = args.filter(
+  (arg, i) =>
+    !arg.startsWith("--") &&
+    !(i > 0 && (args[i - 1] === "--rules" || args[i - 1] === "--players")),
+);
+const seed = Number(positional[0] ?? Date.now() % 100000);
+const games = Number(positional[1] ?? 1);
+const DIFFICULTY = Number(positional[2] ?? 1) as AiDifficulty;
 
 interface Aggregate {
   ok: number;
   stuck: number;
   rounds: number[];
   endings: Record<Ending, number>;
+  reasons: Record<string, number>;
+  winnerSeats: number[];
+  teamWins: number[];
   gamesWithBattles: number;
   totals: Omit<GameStats, "rounds" | "ended" | "spells"> & { spells: Record<string, number> };
 }
@@ -270,7 +313,10 @@ const agg: Aggregate = {
   ok: 0,
   stuck: 0,
   rounds: [],
-  endings: { ring: 0, bankrupt: 0, rounds: 0 },
+  endings: { ring: 0, bankrupt: 0, timeUp: 0, rounds: 0 },
+  reasons: {},
+  winnerSeats: Array.from({ length: PLAYERS }, () => 0),
+  teamWins: [0, 0],
   gamesWithBattles: 0,
   totals: {
     actions: 0,
@@ -293,10 +339,13 @@ const agg: Aggregate = {
 for (let g = 0; g < games; g++) {
   const s = seed + g;
   try {
-    const r = simulate(s);
+    const r = simulate(s, rules, quickMaxTurns, PLAYERS);
     agg.ok++;
     agg.rounds.push(r.stats.rounds);
     agg.endings[r.stats.ended]++;
+    { const k = r.stats.reason ?? "-"; agg.reasons[k] = (agg.reasons[k] ?? 0) + 1; }
+    if (r.winnerPlayer !== null) agg.winnerSeats[r.winnerPlayer]++;
+    if (r.stats.winnerTeam !== null && r.stats.winnerTeam !== undefined) agg.teamWins[r.stats.winnerTeam]++;
     if (r.stats.battles > 0) agg.gamesWithBattles++;
     const t = agg.totals;
     t.actions += r.stats.actions;
@@ -332,14 +381,20 @@ const avg = (x: number) => (n ? (x / n).toFixed(2) : "-");
 const t = agg.totals;
 const sortedRounds = [...agg.rounds].sort((a, b) => a - b);
 const median = sortedRounds.length ? sortedRounds[Math.floor(sortedRounds.length / 2)] : 0;
+const teamLabel = teamsRequested ? teamModeLabel(PLAYERS) : null;
+const teamNote = teamsRequested && !teamsActive ? `, luật đội bị tắt với ${PLAYERS} người` : teamLabel ? `, ${teamLabel}` : "";
+console.log(`Luật=${rules.preset}, ${PLAYERS} người${teamNote}${rules.preset === "quick" ? `, timeUp sau ${quickMaxTurns} lượt` : ""}`);
 console.log(`Hoàn thành ${agg.ok}/${games} ván.${agg.stuck ? ` Kẹt/lỗi: ${agg.stuck}.` : ""}`);
 console.log("--- Thống kê tổng hợp ---");
 console.log(
   `Số vòng: trung bình ${avg(agg.rounds.reduce((a, b) => a + b, 0))}, trung vị ${median}, dài nhất ${sortedRounds[sortedRounds.length - 1] ?? 0}`,
 );
 console.log(
-  `Kết thúc: thắng bằng Nhẫn ${agg.endings.ring}, phá sản ${agg.endings.bankrupt}, quá ${MAX_ROUNDS} vòng ${agg.endings.rounds}`,
+  `Kết thúc: thắng bằng Nhẫn ${agg.endings.ring}, phá sản ${agg.endings.bankrupt}, timeUp ${agg.endings.timeUp}, quá ${MAX_ROUNDS} vòng ${agg.endings.rounds}`,
 );
+console.log(`Lý do thắng (winReason): ${Object.entries(agg.reasons).map(([k, v]) => `${k}=${v}`).join(", ")}`);
+console.log(`Thắng theo ghế: ${agg.winnerSeats.map((wins, i) => `${i}=${wins} (${n ? ((100 * wins) / n).toFixed(1) : "-"}%)`).join(", ")}`);
+if (teamsActive) console.log(`Thắng theo đội: ${agg.teamWins.map((wins, i) => `${i}=${wins} (${n ? ((100 * wins) / n).toFixed(1) : "-"}%)`).join(", ")}`);
 console.log(
   `Chiến trận: ${t.battles} trận (${avg(t.battles)}/ván), ${agg.gamesWithBattles}/${n} ván có trận. ` +
     `Chiếm được ${t.captures} (${t.battles ? ((100 * t.captures) / t.battles).toFixed(1) : "-"}% số trận), giữ được ${t.holds}`,

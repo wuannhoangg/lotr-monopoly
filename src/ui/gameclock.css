@@ -1,0 +1,165 @@
+/* Đồng hồ ván (chip) và dải đếm ngược lượt, đặt giữa phía trên bàn cờ, dưới thanh lượt. */
+/* Một hàng trong .hud-stack: [đồng hồ ván] [dải đếm lượt] */
+.game-clock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  pointer-events: none;
+}
+
+.game-clock-row:empty {
+  display: none;
+}
+
+.game-clock-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 14px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-dk);
+  background: rgba(30, 20, 12, 0.88);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  color: var(--text-light);
+}
+
+.game-clock-time {
+  font-family: var(--font-head);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  color: var(--gold);
+}
+
+.game-clock-round {
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  opacity: 0.85;
+}
+
+.game-clock-chip.warning .game-clock-time,
+.turn-timer-bar.warning .turn-timer-label strong {
+  color: #e8a33a;
+}
+
+.game-clock-chip.critical,
+.turn-timer-bar.critical {
+  border-color: #e2562b;
+  box-shadow: 0 0 16px rgba(226, 86, 43, 0.7);
+}
+
+.game-clock-chip.critical .game-clock-time,
+.turn-timer-bar.critical .turn-timer-label strong {
+  color: #ff8a5c;
+}
+
+.turn-timer-bar {
+  width: min(300px, calc(100vw - 32px));
+  padding: 4px 12px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-dk);
+  background: rgba(30, 20, 12, 0.88);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  color: var(--text-light);
+}
+
+.turn-timer-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.turn-timer-label strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: var(--gold);
+}
+
+.turn-timer-label span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.turn-timer-track {
+  height: 3px;
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.turn-timer-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--elf), var(--gold));
+  transition: width 0.25s linear, background 0.2s ease;
+}
+
+.turn-timer-bar.warning .turn-timer-fill {
+  background: #d39b35;
+}
+
+.turn-timer-bar.critical .turn-timer-fill {
+  background: var(--ember);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-timer-fill {
+    transition: none;
+  }
+}
+
+/* Điện thoại ngang / màn thấp */
+@media (max-height: 450px) {
+  .game-clock-chip {
+    gap: 6px;
+    padding: 1px 10px 2px;
+  }
+
+  .game-clock-time {
+    font-size: 14px;
+  }
+
+  .game-clock-round {
+    font-size: 9px;
+  }
+
+  .turn-timer-bar {
+    width: min(220px, calc(100vw - 130px));
+    padding: 2px 8px 3px;
+  }
+
+  .turn-timer-label {
+    gap: 5px;
+    font-size: 9px;
+  }
+
+  .turn-timer-label strong {
+    font-size: 11px;
+  }
+
+  .turn-timer-track {
+    height: 2px;
+    margin-top: 2px;
+  }
+}
+
+/* Điện thoại dọc: thanh lượt và thẻ người chơi chiếm phần trên, nên đồng hồ và dải đếm ngược
+   nằm ngay phía trên thanh hành động, gần nút gieo xúc xắc. */
+@media (orientation: portrait) and (max-width: 680px) {
+  .game-clock-row {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 186px;
+    flex-direction: column;
+    z-index: 15; /* dưới lớp phủ hộp thoại (20) */
+  }
+}

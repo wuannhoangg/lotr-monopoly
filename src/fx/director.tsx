@@ -302,6 +302,9 @@ const WORLD_COLOR: Record<WorldEventId, string> = {
   war: "#ff6a3a",
   darkness: "#c0283a",
   moonlight: "#c8dcff",
+  festival: "#ffb347",
+  shield: "#b9e5ff",
+  eruption: "#e34b2f",
 };
 
 /** Plays one event; returns how long the queue should wait, or a skippable cinematic. */

@@ -34,6 +34,8 @@ import { NetStatus } from "./ui/NetStatus";
 import { isTypingTarget } from "./ui/keyGuard";
 import { PhoneMode } from "./ui/PhoneMode";
 import { LandWikiModal, TileInspectModal } from "./ui/LandWikiModal";
+import { EmoteLayer } from "./ui/Emotes";
+import { useLobby } from "./net/lobbyStore";
 
 export default function App() {
   const game = useStore((s) => s.game);
@@ -50,6 +52,7 @@ export default function App() {
   const [dock, setDock] = useState<DockKind | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const started = game !== null;
+  const lobbySeats = useLobby((s) => s.gameSeats);
 
   // Âm lượng, nhạc nền, đồ họa theo thiết lập
   useEffect(() => {
@@ -166,6 +169,7 @@ export default function App() {
       {tutorialOpen && <TutorialOverlay onClose={closeTutorial} />}
       <TileInspectModal />
       <LandWikiModal />
+      <EmoteLayer gameSeats={lobbySeats.length ? lobbySeats : game.players.map((_, i) => i)} />
       <NetDock variant="game" />
       <NetStatus />
       <GameOverModal />

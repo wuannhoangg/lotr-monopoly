@@ -198,6 +198,7 @@
     justify-content: center;
   }
   .hud-left .hud-fold {
+    --hud-fold-visual: 36px;
     width: 36px;
     height: 36px;
   }
@@ -342,8 +343,12 @@
     justify-content: center;
   }
   .wu-rail .log-tool {
+    --log-tool-visual-w: 40px;
+    --log-tool-visual-h: 40px;
     min-width: 40px;
     height: 40px;
+    padding: 0;
+    border-radius: 0;
   }
   .wu-rail.has-dock .log-panel {
     min-height: 0;
@@ -764,6 +769,7 @@
   }
   .app .hud-left .hud-fold,
   .app .hud-fold {
+    --hud-fold-visual: 40px;
     width: 40px;
     height: 40px;
     min-width: 40px;
@@ -771,10 +777,13 @@
   }
   .app .wu-rail .log-tool,
   .app .log-panel .log-tool {
+    --log-tool-visual-w: 40px;
+    --log-tool-visual-h: 40px;
     min-width: 40px;
     height: 40px;
     min-height: 40px;
-    padding: 0 6px;
+    padding: 0;
+    border-radius: 0;
   }
   /* trim the chronicle title padding so the taller 40 px tool button keeps the panel at its old height
      (it ended at y 312 and touched the iOS hint pill at y 304) */
@@ -789,5 +798,68 @@
   /* the action bar grew by 24 px (fold handle), so the decision banner above it moves up by the same amount */
   .app .above-bar:not(.bar-folded) {
     bottom: calc(184px + var(--sab));
+  }
+}
+
+/* ---------- Touch devices (pointer: coarse): every small HUD control gets a >= 44x44 hit box ----------
+   The visible pills/circles stay the same size (drawn by ::before from the --*-visual variables). */
+@media (pointer: coarse) {
+  .app .hud-left .hud-fold,
+  .app .hud-left:not(.collapsed) .hud-fold,
+  .app .hud-fold {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .app .action-bar .action-fold {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .app .wu-rail .log-tool,
+  .app .log-panel .log-tool {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 680px) {
+  .app .hud-left .hud-title {
+    width: 44px;
+    min-width: 44px;
+  }
+  /* the fold handle grew by 4 px (40 -> 44): keep the decision banner clear of it */
+  .app .above-bar:not(.bar-folded) {
+    bottom: calc(188px + var(--sab));
+  }
+}
+
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  .app .wu-rail:not(.has-dock) {
+    width: 44px;
+  }
+  .app .wu-rail .log-panel.collapsed {
+    width: 44px;
+  }
+  .app .wu-rail .log-panel:not(.collapsed) {
+    right: 48px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 720px) and (max-height: 400px) and (orientation: landscape) {
+  :root {
+    --pm-left: 44px;
+    --pm-log: 44px;
+    --pm-dock-w: 176px;
+  }
+  .app .hud-top {
+    left: calc(48px + var(--sal));
+  }
+  .app .hud-left .hud-title,
+  .app .hud-left.collapsed .hud-title {
+    width: var(--pm-left);
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .app .wu-rail .log-panel.collapsed .log-title {
+    padding: 0;
   }
 }

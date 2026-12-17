@@ -3,6 +3,7 @@
 // "Voice"; thu gọn thì còn hai nút tròn (huy hiệu tin chưa đọc, số người trong voice, vòng sáng khi có người nói).
 // Trạng thái mở/đóng và thẻ đang chọn: netDockStore.ts. Nội dung: ChatPanel.tsx, VoicePanel.tsx. Kiểu dáng: netPanel.css.
 import { useEffect, useRef, useState } from "react";
+import { useStore } from "../store";
 import { useLobby, type ChatMessage } from "../net/lobbyStore";
 import { useVoice } from "../net/voiceStore";
 import { ChatBody, seatColor } from "./ChatPanel";
@@ -17,8 +18,11 @@ const TOAST_MS = 4000;
 export function NetDock({ variant }: { variant: "lobby" | "game" }) {
   const status = useLobby((s) => s.status);
   const role = useLobby((s) => s.role);
+  const gameOver = useStore((s) => s.game?.phase === "gameover");
   const inRoom = role !== null && (status === "lobby" || status === "playing");
   if (!inRoom) return null;
+  // Màn kết thúc ván là hộp thoại giữa màn hình: ẩn bảng nổi để nó không đè lên bảng xếp hạng/nút.
+  if (variant === "game" && gameOver) return null;
   return variant === "lobby" ? <LobbyDock /> : <GameDock />;
 }
 
