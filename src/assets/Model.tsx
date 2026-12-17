@@ -9,6 +9,8 @@ import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { MODEL_CFG, MODEL_URL, type ClipKey, type ModelCfg, type ModelRole } from "./models";
 
 const FADE = 0.25;
+const PIECE_COLOR_BOOST = 1.8;
+const PIECE_EMISSIVE = 0.5;
 
 export interface ModelProps {
   role: ModelRole;
@@ -40,11 +42,13 @@ function tintMaterial(m: THREE.Material, c: THREE.Color): THREE.Material {
 function colorizeMaterial(m: THREE.Material, target: THREE.Color): THREE.Material {
   const copy = m.clone();
   const mat = copy as THREE.MeshStandardMaterial;
-  if (mat.color) mat.color.copy(target).lerp(new THREE.Color("#ffffff"), 0.12);
+  // Các model poly.pizza có texture rất tối (nâu/đen): nhân màu người chơi vào texture cho ra hình đen sì, khó nhìn.
+  // Nâng màu nền lên gần màu người chơi sáng + một lớp tự phát sáng phẳng vừa phải để phần khuất sáng vẫn rõ màu.
+  if (mat.color) mat.color.copy(target).lerp(new THREE.Color("#ffffff"), 0.4).multiplyScalar(PIECE_COLOR_BOOST);
   if (mat.emissive) {
     mat.emissive.copy(target);
-    mat.emissiveIntensity = 0.2;
-    if (mat.map) mat.emissiveMap = mat.map;
+    mat.emissiveIntensity = PIECE_EMISSIVE;
+    mat.emissiveMap = null;
   }
   if (typeof mat.metalness === "number") mat.metalness = Math.min(mat.metalness, 0.1);
   if (typeof mat.roughness === "number") mat.roughness = Math.max(0.5, Math.min(mat.roughness, 0.8));

@@ -658,7 +658,7 @@ export function Piece({
                   {weaponCfg && (
                     <group position={weaponCfg.hand} rotation={[0, 0, -0.2]}>
                       <group ref={weaponRef}>
-                        <Model role="prop_sword" scale={weaponCfg.size} tint={player.color} castShadow={false} />
+                        <Model role="prop_sword" scale={weaponCfg.size} colorize={player.color} castShadow={false} />
                       </group>
                     </group>
                   )}
